@@ -532,13 +532,23 @@ function gerarCsv(cabecalhos, linhas) {
     return `\uFEFF${todas.map((linha) => linha.map(campoCsv).join(';')).join('\n')}`;
 }
 
+function doisDigitos(valor) {
+    return String(valor).padStart(2, '0');
+}
+
+function nomeCsv(agora = new Date()) {
+    const dia = `${doisDigitos(agora.getDate())}-${doisDigitos(agora.getMonth() + 1)}-${agora.getFullYear()}`;
+    const hora = `${doisDigitos(agora.getHours())}-${doisDigitos(agora.getMinutes())}`;
+    return `contratacoes_${dia}_${hora}.csv`;
+}
+
 function baixarCsv() {
     if (!linhasAtuais.length) return;
     const blob = new Blob([gerarCsv(cabecalhosAtuais, linhasAtuais)], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'contratacoes.csv';
+    link.download = nomeCsv();
     document.body.appendChild(link);
     link.click();
     link.remove();

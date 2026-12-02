@@ -33,7 +33,7 @@ async function textoDoCsv(pagina) {
     const blobs = espionarBlobs(pagina);
     pagina.clicar('#csvButton');
     assert.equal(pagina.registro.downloads.length, 1);
-    assert.equal(pagina.registro.downloads[0].nome, 'contratacoes.csv');
+    assert.match(pagina.registro.downloads[0].nome, /^contratacoes_\d{2}-\d{2}-\d{4}_\d{2}-\d{2}\.csv$/);
     const bytes = new Uint8Array(await blobs[0].arrayBuffer());
     assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
     return new TextDecoder().decode(bytes.slice(3));
@@ -631,6 +631,7 @@ test('Contratações — funções internas tratam valores nulos e linhas incomp
     assert.deepEqual(dados.titulosExtras, [{ chave: 'OBSERVACAO', titulo: 'Observação' }]);
     assert.equal(dados.linhaTotal, null);
     assert.equal(dados.analisePadrao.rows.length, 1);
+    assert.equal(pagina.script('nomeCsv(new Date(2026, 11, 2, 17, 34))'), 'contratacoes_02-12-2026_17-34.csv');
 
     await pagina.script('copiarResultado()');
     pagina.script('baixarCsv()');
