@@ -89,7 +89,7 @@ test('Build — todo manual de toys/help/manual está embutido no toy de Ajuda, 
     }
 });
 
-test('Build — o bundle valida e embute o toy de Ajuda com os 18 manuais', async () => {
+test('Build — o bundle valida e embute o toy de Ajuda com todos os manuais', async () => {
     const saida = executar('build/bundle.mjs');
     const tamanho = readFileSync(BUNDLE, 'utf8').length;
     const ultimaLinha = saida.trimEnd().split('\n').at(-1);

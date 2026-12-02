@@ -641,3 +641,214 @@ test('ganjuntar — modo arquivos: seleção sem PDF avisa e não altera a lista
     assert.equal(pagina.seletor('#filesInfo').classList.contains('hidden'), true);
     assert.equal(pagina.seletor('#mergeFilesBtn').disabled, true);
 });
+
+test('ganjuntar — subpasta sem PDF no estado é pulada e as demais são unidas', async (t) => {
+    const pagina = await abrirToy(t);
+    const origem = await montarArvore('Origem', {
+        'ComPdf/a.pdf': await criarPdf(pagina, [[100, 100]]),
+    });
+    enfileirarPastas(pagina, origem);
+    pagina.clicar('#folderBtn');
+    await pagina.aguardar(() => pagina.texto('#pdfCount') === '1', { descricao: 'pasta lida' });
+
+    // Estado defensivo: uma subpasta sem arquivos não pode aparecer na varredura,
+    // mas a união também precisa pular uma entrada vazia sem quebrar.
+    pagina.script('state.subfolders.unshift({ name: "Vazia", files: [] })');
+    pagina.clicar('#mergeBtn');
+    await pagina.aguardar(() => !pagina.seletor('#results').classList.contains('hidden'), { descricao: 'união concluída' });
+
+    assert.deepEqual(resultados(pagina).nomes, ['ComPdf.pdf']);
+    assert.deepEqual(resultados(pagina).estados, ['OK']);
+});
+
+test('ganjuntar — modo arquivos: remover todos esconde a lista e desabilita a união', async (t) => {
+    const pagina = await abrirToy(t);
+    lerArquivosComoOPagina(pagina, t);
+    pagina.clicar('#tabFiles');
+
+    const arquivos = await arquivosClassicos(pagina, [
+        { nome: 'um.pdf', caminho: 'um.pdf', bytes: Array.from(await criarPdf(pagina, [[100, 100]])) },
+        { nome: 'dois.pdf', caminho: 'dois.pdf', bytes: Array.from(await criarPdf(pagina, [[200, 200]])) },
+    ]);
+    definirArquivosManuais(pagina, arquivos);
+    assert.deepEqual(nomesDaOrdem(pagina), ['um.pdf', 'dois.pdf']);
+
+    pagina.clicar('#fileOrder .tile:nth-child(1) button[data-action="remove"]');
+    pagina.clicar('#fileOrder .tile:nth-child(1) button[data-action="remove"]');
+
+    assert.deepEqual(nomesDaOrdem(pagina), []);
+    assert.equal(pagina.seletor('#fileOrder').classList.contains('hidden'), true);
+    assert.equal(pagina.texto('#filesCount'), '0');
+    assert.equal(pagina.seletor('#filesInfo').classList.contains('hidden'), true);
+    assert.equal(pagina.seletor('#mergeFilesBtn').disabled, true);
+});
+
+test('ganjuntar — modo arquivos: grava pelo seletor de salvar quando ele existe', async (t) => {
+    const pagina = await abrirToy(t);
+    lerArquivosComoOPagina(pagina, t);
+    pagina.clicar('#tabFiles');
+
+    const escritos = [];
+    let fechado = false;
+    pagina.janela.showSaveFilePicker = async () => ({
+        createWritable: async () => ({
+            write: async (blob) => { escritos.push(blob); },
+            close: async () => { fechado = true; }
+        })
+    });
+    const arquivos = await arquivosClassicos(pagina, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(pagina, [[100, 100]])) },
+    ]);
+    definirArquivosManuais(pagina, arquivos);
+    pagina.digitar('#outputName', 'Saida');
+    pagina.clicar('#mergeFilesBtn');
+    await pagina.aguardar(() => !pagina.seletor('#results').classList.contains('hidden'), { descricao: 'gravação' });
+
+    assert.equal(escritos.length, 1);
+    assert.equal(escritos[0].type, 'application/pdf');
+    assert.equal(fechado, true);
+    assert.deepEqual(pagina.registro.downloads, []);
+    assert.deepEqual(resultados(pagina).nomes, ['Saida.pdf']);
+    assert.deepEqual(resultados(pagina).estados, ['OK']);
+});
+
+test('ganjuntar — modo arquivos: cancelar o salvar mantém o resultado e falha de download vira Falha', async (t) => {
+    const cancelada = await abrirToy(t);
+    lerArquivosComoOPagina(cancelada, t);
+    cancelada.clicar('#tabFiles');
+    cancelada.janela.showSaveFilePicker = async () => {
+        const erro = new Error('cancelado');
+        erro.name = 'AbortError';
+        throw erro;
+    };
+    const arquivosCancelada = await arquivosClassicos(cancelada, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(cancelada, [[100, 100]])) },
+    ]);
+    definirArquivosManuais(cancelada, arquivosCancelada);
+    cancelada.clicar('#mergeFilesBtn');
+    await cancelada.aguardar(() => !cancelada.seletor('#results').classList.contains('hidden'), { descricao: 'cancelamento' });
+    assert.deepEqual(resultados(cancelada).estados, ['OK']);
+    assert.deepEqual(cancelada.registro.downloads, []);
+
+    const falha = await abrirToy(t);
+    lerArquivosComoOPagina(falha, t);
+    falha.clicar('#tabFiles');
+    falha.janela.URL.createObjectURL = () => { throw new Error('download indisponível'); };
+    const arquivosFalha = await arquivosClassicos(falha, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(falha, [[100, 100]])) },
+    ]);
+    definirArquivosManuais(falha, arquivosFalha);
+    falha.clicar('#mergeFilesBtn');
+    await falha.aguardar(() => !falha.seletor('#results').classList.contains('hidden'), { descricao: 'falha de gravação' });
+    assert.deepEqual(resultados(falha).estados, ['Falha']);
+    assert.match(resultados(falha).metas[0], /download indisponível/);
+});
+
+test('ganjuntar — modo arquivos: PDF inválido vira Falha com aviso', async (t) => {
+    const pagina = await abrirToy(t);
+    pagina.clicar('#tabFiles');
+    definirArquivosManuais(pagina, [
+        new pagina.janela.File([Uint8Array.from([1, 2, 3])], 'ruim.pdf', { type: 'application/pdf' }),
+    ]);
+    pagina.clicar('#mergeFilesBtn');
+    await pagina.aguardar(() => !pagina.seletor('#results').classList.contains('hidden'), { descricao: 'erro do PDF' });
+
+    assert.deepEqual(resultados(pagina).estados, ['Falha']);
+    assert.match(resultados(pagina).metas[0], /Nenhuma página pôde ser lida/);
+    assert.equal(pagina.mensagens('warn').some((linha) => linha.texto.includes('ruim.pdf')), true);
+});
+
+test('ganjuntar — Limpar estado zera pastas, arquivos, progresso e resultado', async (t) => {
+    const pagina = await abrirToy(t);
+    lerArquivosComoOPagina(pagina, t);
+    pagina.clicar('#tabFiles');
+    const arquivos = await arquivosClassicos(pagina, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(pagina, [[100, 100]])) },
+    ]);
+    definirArquivosManuais(pagina, arquivos);
+    assert.equal(pagina.seletor('#fileOrder').classList.contains('hidden'), false);
+
+    pagina.clicar('#ganStateClear');
+
+    assert.equal(pagina.texto('#filesCount'), '0');
+    assert.equal(pagina.seletor('#filesInfo').classList.contains('hidden'), true);
+    assert.equal(pagina.seletor('#fileOrder').classList.contains('hidden'), true);
+    assert.equal(pagina.seletor('#mergeFilesBtn').disabled, true);
+    assert.equal(pagina.texto('#progressCurrent'), '-');
+    assert.equal(pagina.texto('#progressPercent'), '0%');
+    assert.equal(pagina.texto('#progressDetail'), '-');
+    assert.equal(pagina.seletor('#progressFill').style.width, '');
+    assert.equal(pagina.seletor('#results').classList.contains('hidden'), true);
+    assert.equal(pagina.seletor('#resultsList').children.length, 0);
+});
+
+test('ganjuntar — restaura a aba Arquivos e alterna pelas abas e pelo botão de escolher', async (t) => {
+    const chave = 'gantoys_toy_state_v1:ganjuntar';
+    const pagina = await abrirToy(t, {
+        armazenamento: {
+            [chave]: JSON.stringify({ versao: 1, habilitado: true, campos: {}, extras: { modo: 'files' } })
+        }
+    });
+
+    assert.equal(pagina.seletor('#panelFiles').hidden, false);
+    assert.equal(pagina.atributo('#tabFiles', 'aria-selected'), 'true');
+
+    pagina.clicar('#tabFolders');
+    assert.equal(pagina.seletor('#panelFolders').hidden, false);
+    assert.equal(pagina.atributo('#tabFiles', 'aria-selected'), 'false');
+
+    let aberturas = 0;
+    pagina.seletor('#filesInput').addEventListener('click', () => { aberturas += 1; });
+    pagina.clicar('#filesBtn');
+    assert.equal(aberturas, 1);
+
+    // Clique no vão da lista não move nem remove arquivo.
+    pagina.clicar('#tabFiles');
+    const arquivos = await arquivosClassicos(pagina, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(pagina, [[100, 100]])) },
+    ]);
+    definirArquivosManuais(pagina, arquivos);
+    pagina.clicar('#fileOrder');
+    assert.deepEqual(nomesDaOrdem(pagina), ['a.pdf']);
+});
+
+test('ganjuntar — modo arquivos: nome vazio usa o padrão e .pdf não duplica a extensão', async (t) => {
+    const pagina = await abrirToy(t);
+    lerArquivosComoOPagina(pagina, t);
+    pagina.clicar('#tabFiles');
+    const arquivos = await arquivosClassicos(pagina, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(pagina, [[100, 100]])) },
+    ]);
+    definirArquivosManuais(pagina, arquivos);
+
+    pagina.digitar('#outputName', '   ');
+    pagina.clicar('#mergeFilesBtn');
+    await pagina.aguardar(() => pagina.registro.downloads.length === 1, { descricao: 'nome padrão' });
+    assert.equal(pagina.registro.downloads[0].nome, 'PDFs unidos.pdf');
+
+    pagina.digitar('#outputName', 'Contrato.pdf');
+    pagina.clicar('#mergeFilesBtn');
+    await pagina.aguardar(() => pagina.registro.downloads.length === 2, { descricao: 'extensão única' });
+    assert.equal(pagina.registro.downloads[1].nome, 'Contrato.pdf');
+});
+
+test('ganjuntar — modo arquivos: seleção nula e movimentos inválidos não mexem na lista', async (t) => {
+    const pagina = await abrirToy(t);
+    lerArquivosComoOPagina(pagina, t);
+    pagina.clicar('#tabFiles');
+    const arquivos = await arquivosClassicos(pagina, [
+        { nome: 'a.pdf', caminho: 'a.pdf', bytes: Array.from(await criarPdf(pagina, [[100, 100]])) },
+        { nome: 'b.pdf', caminho: 'b.pdf', bytes: Array.from(await criarPdf(pagina, [[200, 200]])) },
+    ]);
+    definirArquivosManuais(pagina, arquivos);
+
+    pagina.script('selectFiles(null)');
+    assert.equal(pagina.texto('#filesStatus'), 'Selecione pelo menos um arquivo PDF.');
+    assert.deepEqual(nomesDaOrdem(pagina), ['a.pdf', 'b.pdf']);
+
+    pagina.script('state.isProcessing = true; moverArquivo(0, 1); removerArquivo(0); state.isProcessing = false');
+    assert.deepEqual(nomesDaOrdem(pagina), ['a.pdf', 'b.pdf']);
+
+    pagina.script('moverArquivo(-1, -1); moverArquivo(99, 1)');
+    assert.deepEqual(nomesDaOrdem(pagina), ['a.pdf', 'b.pdf']);
+});

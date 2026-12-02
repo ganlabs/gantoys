@@ -4,9 +4,10 @@ dist/
 # Dependências de desenvolvimento (suíte de testes, lint, benchmarks).
 node_modules/
 
-# Saída das ferramentas: cobertura por parcial (V8/istanbul) e relatório HTML.
+# Saída das ferramentas: cobertura por parcial (V8/istanbul) e relatório HTML
+# na raiz. A barra inicial preserva `testkit/coverage/`, que é código da suíte.
 .coverage/
-coverage/
+/coverage/
 
 # Resultado dos benchmarks da última execução (número de máquina, não de código).
 bench/resultados.json

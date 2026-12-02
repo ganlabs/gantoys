@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carregarToy } from '../testkit/index.js';
+import { carregarPagina, carregarToy } from '../testkit/index.js';
 
 const CHAVE = 'gantoys_toy_state_v1:gancopy';
 
@@ -133,4 +133,130 @@ test('estado — cada toy guarda o próprio registro e estado corrompido não qu
     // Versão desconhecida do registro é ignorada sem aviso.
     const futura = await abrir(t, { armazenamento: { [CHAVE]: JSON.stringify({ versao: 99, habilitado: true, campos: { 'id:santander-processes': 'x' } }) } });
     assert.equal(futura.seletor('#santander-processes').value, '');
+});
+
+test('estado — fixture sem data-toy restaura id, name, radio, select e checkbox', async (t) => {
+    const chave = 'gantoys_toy_state_v1:desconhecido';
+    const pagina = await carregarPagina('testkit/fixtures/estado.html', {
+        armazenamento: {
+            [chave]: registro({
+                'id:texto': 'novo',
+                'nome:nome': 'nome novo',
+                'grupo:grupo': 'b',
+                'grupo:invalido': 'z',
+                'id:caixa': true,
+                'id:caixa2': true,
+                'id:selecao': '2',
+                'id:selecaoInvalida': 'x'
+            }, { modo: 'arquivos' })
+        }
+    });
+    t.after(() => pagina.fechar());
+
+    assert.equal(pagina.existe('#ganStateBar'), true);
+    assert.equal(pagina.seletor('#ganStateBar').previousElementSibling.classList.contains('brand'), true);
+    assert.equal(pagina.seletor('#texto').value, 'novo');
+    assert.equal(pagina.seletor('input[name="nome"]').value, 'nome novo');
+    assert.deepEqual(pagina.todos('input[name="grupo"]').map((campo) => campo.checked), [false, true]);
+    assert.deepEqual(pagina.todos('input[name="invalido"]').map((campo) => campo.checked), [false, false]);
+    assert.equal(pagina.seletor('#caixa').checked, true);
+    assert.equal(pagina.seletor('#caixa2').checked, true);
+    assert.equal(pagina.seletor('#selecao').value, '2');
+    assert.equal(pagina.seletor('#selecaoInvalida').value, '1');
+
+    assert.equal(pagina.script("GanToyState.get('naoExiste', 'padrao')"), 'padrao');
+    assert.equal(pagina.script("GanToyState.onRestore(null)"), undefined);
+    assert.equal(pagina.script("GanToyState.onClear(null)"), undefined);
+    pagina.script("GanToyState.onRestore((estado) => { window.__restaurado = estado; })");
+    assert.equal(pagina.script('window.__restaurado.habilitado'), true);
+    assert.equal(pagina.script('JSON.stringify(window.__restaurado.extras)'), '{"modo":"arquivos"}');
+
+    // Evento no documento não tem `closest`: o estado ignora o alvo.
+    pagina.documento.dispatchEvent(new pagina.janela.Event('input', { bubbles: true }));
+
+    Object.defineProperty(pagina.documento, 'visibilityState', { value: 'hidden', configurable: true });
+    pagina.documento.dispatchEvent(new pagina.janela.Event('visibilitychange'));
+    Object.defineProperty(pagina.documento, 'visibilityState', { value: 'visible', configurable: true });
+    pagina.documento.dispatchEvent(new pagina.janela.Event('visibilitychange'));
+
+    pagina.clicar('#ganStateClear');
+    assert.equal(pagina.seletor('#texto').value, 'inicial');
+    assert.equal(pagina.seletor('input[name="nome"]').value, 'inicial');
+    assert.equal(pagina.seletor('#caixa').checked, true);
+    assert.equal(pagina.seletor('#caixa2').checked, false);
+    assert.equal(pagina.seletor('#selecao').value, '');
+
+    // O clear deixa `limpando` ligado; pagehide e blur não regravam o estado.
+    pagina.janela.dispatchEvent(new pagina.janela.Event('pagehide'));
+    pagina.janela.dispatchEvent(new pagina.janela.Event('blur'));
+});
+
+test('estado — campos e extras com tipo inválido viram objeto vazio', async (t) => {
+    const chave = 'gantoys_toy_state_v1:desconhecido';
+    const pagina = await carregarPagina('testkit/fixtures/estado.html', {
+        armazenamento: {
+            [chave]: JSON.stringify({ versao: 1, habilitado: true, campos: 'x', extras: 'y' })
+        }
+    });
+    t.after(() => pagina.fechar());
+
+    assert.equal(pagina.seletor('#texto').value, 'inicial');
+    assert.equal(pagina.seletor('#caixa').checked, true);
+});
+
+test('estado — falhas de localStorage e de handlers não derrubam o toy', async (t) => {
+    const leitura = await carregarToy('gancopy', {
+        preparar: (janela) => {
+            Object.defineProperty(janela, 'localStorage', {
+                configurable: true,
+                value: {
+                    getItem: () => { throw new Error('leitura'); },
+                    setItem: () => {},
+                    removeItem: () => {}
+                }
+            });
+        }
+    });
+    t.after(() => leitura.fechar());
+    assert.equal(leitura.existe('#ganStateBar'), true);
+    assert.equal(
+        leitura.mensagens('warn').some((linha) => linha.texto.startsWith('Cannot read toy state:')),
+        true
+    );
+
+    const gravacao = await abrir(t);
+    Object.defineProperty(gravacao.janela, 'localStorage', {
+        configurable: true,
+        value: {
+            getItem: () => null,
+            setItem: () => { throw new Error('gravação'); },
+            removeItem: () => {}
+        }
+    });
+    gravacao.digitar('#santander-processes', 'x');
+    gravacao.script('GanToyState.flush()');
+    assert.equal(
+        gravacao.mensagens('warn').some((linha) => linha.texto.startsWith('Cannot save toy state:')),
+        true
+    );
+
+    const remocao = await abrir(t);
+    Object.defineProperty(remocao.janela, 'localStorage', {
+        configurable: true,
+        value: {
+            getItem: () => null,
+            setItem: () => {},
+            removeItem: () => { throw new Error('remoção'); }
+        }
+    });
+    remocao.script('GanToyState.onClear(() => { throw new Error("handler"); })');
+    remocao.clicar('#ganStateClear');
+    assert.equal(
+        remocao.mensagens('warn').some((linha) => linha.texto.startsWith('Cannot clear toy state:')),
+        true
+    );
+    assert.equal(
+        remocao.mensagens('warn').some((linha) => linha.texto.startsWith('Toy clear handler failed:')),
+        true
+    );
 });

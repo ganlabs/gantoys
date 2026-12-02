@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-toy="gancontratos">
+<head>
+<script>
+    (function () {
+        function syncThemeCss(cssText) {
+            try {
+                const css = cssText || localStorage.getItem('gantoys_theme_css');
+                if (!css || !document.head) return;
+                const existingStyle = document.getElementById('gantoys-theme-inject');
+                if (existingStyle) existingStyle.remove();
+                const style = document.createElement('style');
+                style.id = 'gantoys-theme-inject';
+                style.textContent = css;
+                document.head.appendChild(style);
+            } catch (e) {}
+        }
+        function applyTheme(theme, visual, cssText) {
+            if (theme) document.documentElement.setAttribute('data-theme', theme);
+            if (visual) document.documentElement.setAttribute('data-visual', visual);
+            if (cssText) { try { localStorage.setItem('gantoys_theme_css', cssText); } catch (e) {} }
+            syncThemeCss(cssText);
+        }
+        try { applyTheme(localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), localStorage.getItem('visual') || 'glassmorphism', localStorage.getItem('gantoys_theme_css')); } catch (e) {}
+        document.addEventListener('DOMContentLoaded', function () { syncThemeCss(); });
+        window.addEventListener('message', function (e) {
+            if (e.data && e.data.type === 'theme') applyTheme(e.data.theme, e.data.visual, e.data.css);
+        });
+        function forwardPointer(e) {
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'toy-pointer', x: e.clientX, y: e.clientY }, '*');
+                }
+            } catch (err) {}
+        }
+        window.addEventListener('pointermove', forwardPointer, { capture: true, passive: true });
+        window.addEventListener('mousemove', forwardPointer, { capture: true, passive: true });
+    })();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contratos (tabela)</title>
+    <link rel="icon" type="image/png" href="../../favicon.png">
+    <link rel="stylesheet" href="../shared/toy.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <main class="shell">
+        <header class="brand">
+            <img class="brand-logo" src="../../favicon.png" alt="GAN">
+            <h1>Contratos (tabela)</h1>
+            <p>Transforme uma tabela copiada do e-mail em uma lista padronizada de contratos.</p>
+        </header>
+
+        <section class="glass-card" aria-label="Contratos (tabela)">
+            <div class="panel">
+                <div class="card-heading">
+                    <h2>Entrada</h2>
+                    <p id="inputHint">Cole a tabela copiada do e-mail. Aceita TSV, CSV e colunas separadas por ponto e vírgula.</p>
+                </div>
+
+                <label class="input-label" for="toolInput">Tabela</label>
+                <textarea id="toolInput" spellcheck="false" placeholder="Cole a tabela aqui..."></textarea>
+
+                <div class="field-grid">
+                    <div class="stack">
+                        <label class="input-label" for="reuPadrao">Réu (cliente) quando a tabela não tiver a coluna</label>
+                        <input id="reuPadrao" type="text" spellcheck="false" placeholder="Ex.: Águas do Rio">
+                    </div>
+                    <div class="stack">
+                        <label class="input-label" for="pastaPadrao">Pasta Cliente quando a tabela não tiver a coluna</label>
+                        <input id="pastaPadrao" type="text" spellcheck="false" placeholder="Ex.: 5365752">
+                    </div>
+                </div>
+                <p class="hint">Opcional. A coluna da tabela tem prioridade. Linhas de outros executores são descartadas.</p>
+
+                <div class="actions">
+                    <button id="runButton" class="btn btn-primary" type="button">Processar</button>
+                    <button id="clearButton" class="btn btn-outline" type="button">Limpar</button>
+                </div>
+
+                <section id="resultsSection" class="stack hidden" aria-live="polite">
+                    <hr class="divider">
+                    <div class="card-heading">
+                        <h2>Resultado</h2>
+                        <p id="resultSummary"></p>
+                    </div>
+                    <div class="actions">
+                        <button id="copyButton" class="btn btn-outline" type="button" disabled>Copiar TSV</button>
+                        <button id="csvButton" class="btn btn-outline" type="button" disabled>Baixar CSV</button>
+                    </div>
+                    <div id="errorMessage" class="message error hidden"></div>
+                    <div id="warningMessage" class="notice hidden"></div>
+                    <div id="results" class="results-table-wrap"></div>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <script src="../shared/kit.js"></script>
+    <script src="../shared/state.js"></script>
+    <script src="script.js"></script>
+    <script src="../shared/toy.js"></script>
+</body>
+</html>
