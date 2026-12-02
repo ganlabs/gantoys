@@ -294,6 +294,60 @@ test('Contratações — tabela Santander filtra o executor e acrescenta as colu
     );
 });
 
+test('Contratações — SEM ADVOGADO não entra em Réu e vai para ADV RESPONSÁVEL', async (t) => {
+    const pagina = await abrir(t);
+
+    processar(pagina, [
+        'DATA ENTRADA\tPASTA CLIENTE\tPROCESSO\tDATA AUDIENCIA\tCARTEIRA\tCLIENTE(segmento)\tADV RESPONSÁVEL\tEXECUTOR\tObjeto Padrão\tAssunto',
+        '02/12/2026\t0801694.001\t0801694-77.2026.8.10.0010\t02/12/2026\tSANTANDER\tSEM ADVOGADO\t\tFERNANDO HENRIQUE\tObjeto 1\tAssunto 1',
+        '02/12/2026\t1071704.001\t1071704-65.2026.8.11.0001\t02/12/2026\tSANTANDER\tSantander - Santander - Indenizatória\tSEM ADVOGADO\tFERNANDO HENRIQUE\tObjeto 2\tAssunto 2'
+    ].join('\n'));
+
+    assert.deepEqual(cabecalhos(pagina), [
+        'Núm. Processo',
+        'Pasta Cliente',
+        'Réu',
+        'Data da Contratação',
+        'DATA AUDIENCIA',
+        'CARTEIRA',
+        'ADV RESPONSÁVEL',
+        'Objeto Padrão',
+        'Assunto'
+    ]);
+    assert.deepEqual(linhas(pagina), [
+        [
+            '0801694-77.2026.8.10.0010',
+            '0801694.001',
+            '',
+            '02/12/2026',
+            '02/12/2026',
+            'SANTANDER',
+            'SEM ADVOGADO',
+            'Objeto 1',
+            'Assunto 1'
+        ],
+        [
+            '1071704-65.2026.8.11.0001',
+            '1071704.001',
+            'Santander - Santander - Indenizatória',
+            '02/12/2026',
+            '02/12/2026',
+            'SANTANDER',
+            'SEM ADVOGADO',
+            'Objeto 2',
+            'Assunto 2'
+        ]
+    ]);
+
+    pagina.clicar('#copyButton');
+    await pagina.aguardar(() => pagina.registro.clipboard.escritas.length === 1, { descricao: 'cópia TSV' });
+    assert.equal(
+        pagina.registro.clipboard.escritas[0],
+        '0801694-77.2026.8.10.0010\t0801694.001\t\t02/12/2026\n'
+        + '1071704-65.2026.8.11.0001\t1071704.001\tSantander - Santander - Indenizatória\t02/12/2026'
+    );
+});
+
 test('Contratações — datas em vários formatos viram dd/mm/aaaa e as inválidas ficam como vieram', async (t) => {
     const pagina = await abrir(t);
 

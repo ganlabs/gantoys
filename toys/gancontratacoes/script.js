@@ -250,6 +250,11 @@ function ehFernando(valor) {
     return normalizarTexto(valor).includes(EXECUTOR_ALVO);
 }
 
+function ehSemAdvogado(valor) {
+    const texto = normalizarTexto(valor);
+    return texto === 'SEM ADVOGADO' || texto === 'SEM ADV';
+}
+
 function pareceStatus(valor) {
     return /^(AGUARDANDO|CONCLUIDO|PENDENTE|EM ANDAMENTO|BAIXADO|DISTRIBUIDO|CONECTAJUR|CANCELADO|ARQUIVADO)\b/i.test(String(valor ?? '').trim());
 }
@@ -286,13 +291,22 @@ function processarLinhaComCabecalho(linha, bloco) {
     if (bloco.mapa.executor >= 0 && !ehFernando(executor)) return { ignorada: true };
 
     const pasta = normalizarPasta(valorNaColuna(campos, bloco.mapa.pasta)) || processo;
-    const reu = normalizarReu(valorNaColuna(campos, bloco.mapa.reu));
+    let reu = normalizarReu(valorNaColuna(campos, bloco.mapa.reu));
     const data = normalizarData(valorNaColuna(campos, bloco.mapa.data));
 
     const extras = new Map();
     for (const extra of bloco.extras) {
         const valor = String(campos[extra.indice] ?? '').trim();
         if (valor && !extras.has(extra.chave)) extras.set(extra.chave, valor);
+    }
+
+    // "SEM ADVOGADO" pertence à coluna ADV RESPONSÁVEL. Se a célula de réu
+    // veio deslocada da planilha, o valor não pode contaminar a coluna Réu.
+    if (ehSemAdvogado(reu)) {
+        const chaveAdv = 'ADV RESPONSAVEL';
+        const temColunaAdv = bloco.extras.some((extra) => extra.chave === chaveAdv);
+        if (temColunaAdv && !extras.has(chaveAdv)) extras.set(chaveAdv, reu);
+        reu = '';
     }
 
     return { registro: { base: [processo, pasta, reu, data], extras } };
@@ -346,7 +360,8 @@ function processarLinhaSemCabecalho(linha) {
     }
 
     const pasta = normalizarPasta(indicePasta >= 0 ? campos[indicePasta] : '') || processo;
-    const reu = normalizarReu(indiceReu >= 0 ? campos[indiceReu] : '');
+    const reuBruto = normalizarReu(indiceReu >= 0 ? campos[indiceReu] : '');
+    const reu = ehSemAdvogado(reuBruto) ? '' : reuBruto;
     const data = normalizarData(campos[indiceData]);
 
     return { registro: { base: [processo, pasta, reu, data], extras: new Map() } };
