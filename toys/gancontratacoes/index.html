@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-toy="gancontratos">
+<html lang="pt-BR" data-toy="gancontratacoes">
 <head>
 <script>
     (function () {
@@ -39,7 +39,7 @@
 </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Contratos (tabela)</title>
+    <title>Contratações (tabela)</title>
     <link rel="icon" type="image/png" href="../../favicon.png">
     <link rel="stylesheet" href="../shared/toy.css">
     <link rel="stylesheet" href="styles.css">
@@ -48,11 +48,11 @@
     <main class="shell">
         <header class="brand">
             <img class="brand-logo" src="../../favicon.png" alt="GAN">
-            <h1>Contratos (tabela)</h1>
-            <p>Transforme uma tabela copiada do e-mail em uma lista padronizada de contratos.</p>
+            <h1>Contratações (tabela)</h1>
+            <p>Transforme uma tabela copiada do e-mail em uma lista padronizada de contratações.</p>
         </header>
 
-        <section class="glass-card" aria-label="Contratos (tabela)">
+        <section class="glass-card" aria-label="Contratações (tabela)">
             <div class="panel">
                 <div class="card-heading">
                     <h2>Entrada</h2>
@@ -61,18 +61,7 @@
 
                 <label class="input-label" for="toolInput">Tabela</label>
                 <textarea id="toolInput" spellcheck="false" placeholder="Cole a tabela aqui..."></textarea>
-
-                <div class="field-grid">
-                    <div class="stack">
-                        <label class="input-label" for="reuPadrao">Réu (cliente) quando a tabela não tiver a coluna</label>
-                        <input id="reuPadrao" type="text" spellcheck="false" placeholder="Ex.: Águas do Rio">
-                    </div>
-                    <div class="stack">
-                        <label class="input-label" for="pastaPadrao">Pasta Cliente quando a tabela não tiver a coluna</label>
-                        <input id="pastaPadrao" type="text" spellcheck="false" placeholder="Ex.: 5365752">
-                    </div>
-                </div>
-                <p class="hint">Opcional. A coluna da tabela tem prioridade. Linhas de outros executores são descartadas.</p>
+                <p class="hint">Linhas de outros executores são descartadas.</p>
 
                 <div class="actions">
                     <button id="runButton" class="btn btn-primary" type="button">Processar</button>

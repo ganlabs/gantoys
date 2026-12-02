@@ -1,8 +1,8 @@
-/* Toy Contratos (tabela).
+/* Toy Contratações (tabela).
 
    Lê uma tabela copiada do e-mail (TSV, CSV com vírgula, CSV com ponto e
    vírgula, campos separados por barra vertical ou colunas alinhadas por dois
-   espaços) e devolve as quatro colunas de contrato — número do processo, pasta
+   espaços) e devolve as quatro colunas principais — número do processo, pasta
    cliente, réu e data da contratação — seguidas das demais colunas da entrada,
    com o cabeçalho original.
 
@@ -11,9 +11,8 @@
    por isso o mapeamento é feito por apelido normalizado, não por posição.
 
    Só entram as linhas do executor Fernando Henrique. Quando a tabela não traz
-   a coluna do réu ou da pasta cliente, valem os campos opcionais da tela, a
-   frase "Segue <cliente> para cadastro" e, para a pasta, o número que aparece
-   no assunto depois do CNJ. Uma tabela sem cabeçalho também é aceita: o
+   a pasta cliente, o número do processo repete nessa coluna. Quando não traz o
+   réu, a coluna fica vazia. Uma tabela sem cabeçalho também é aceita: o
    processo é o campo CNJ, a data é o campo de data e o executor é o campo com
    o nome do Fernando Henrique. */
 
@@ -247,34 +246,6 @@ function reconhecerCabecalho(linha) {
     return melhor;
 }
 
-function extrairReuDoTexto(texto) {
-    const achado = /Segue\s+(.+?)\s+para\s+cadastro/i.exec(String(texto ?? ''));
-    if (!achado) return '';
-    const nome = achado[1].replace(/\s+/g, ' ').trim();
-    return /processo/i.test(nome) ? '' : nome;
-}
-
-function extrairPastasDoAssunto(linhas) {
-    const pastas = new Map();
-    for (const linha of linhas) {
-        if (linha.includes('\t') || !linha.includes(' - ')) continue;
-        const partes = linha.split(/\s+-\s+/).map((parte) => parte.trim());
-        const indiceProcesso = partes.findIndex((parte) => cnjDigits(parte).length === 20);
-        if (indiceProcesso < 0) continue;
-        const digitos = cnjDigits(partes[indiceProcesso]);
-        if (pastas.has(digitos)) continue;
-        for (let indice = indiceProcesso + 1; indice < partes.length; indice += 1) {
-            const token = partes[indice];
-            if (!token || dataNormalizada(token) !== null) continue;
-            if (/^\d{4,}(?:[.-]\d+)*$/.test(token)) {
-                pastas.set(digitos, token);
-                break;
-            }
-        }
-    }
-    return pastas;
-}
-
 function ehFernando(valor) {
     return normalizarTexto(valor).includes(EXECUTOR_ALVO);
 }
@@ -305,7 +276,7 @@ function extrasDoCabecalho(cabecalho, extrasConhecidos) {
     return extras;
 }
 
-function processarLinhaComCabecalho(linha, bloco, opcoes, pastas) {
+function processarLinhaComCabecalho(linha, bloco) {
     const campos = dividirLinha(linha, bloco.delimitador);
     const processoBruto = valorNaColuna(campos, bloco.mapa.processo);
     const processo = normalizarProcesso(processoBruto);
@@ -314,15 +285,8 @@ function processarLinhaComCabecalho(linha, bloco, opcoes, pastas) {
     const executor = valorNaColuna(campos, bloco.mapa.executor);
     if (bloco.mapa.executor >= 0 && !ehFernando(executor)) return { ignorada: true };
 
-    const digitos = cnjDigits(processoBruto);
-    const pasta = normalizarPasta(valorNaColuna(campos, bloco.mapa.pasta))
-        || opcoes.pastaPadrao
-        || pastas.get(digitos)
-        || '';
-    const reu = normalizarReu(valorNaColuna(campos, bloco.mapa.reu))
-        || opcoes.reuPadrao
-        || bloco.reuDoTexto
-        || '';
+    const pasta = normalizarPasta(valorNaColuna(campos, bloco.mapa.pasta)) || processo;
+    const reu = normalizarReu(valorNaColuna(campos, bloco.mapa.reu));
     const data = normalizarData(valorNaColuna(campos, bloco.mapa.data));
 
     const extras = new Map();
@@ -342,7 +306,7 @@ function dividirLinhaAutomatica(linha) {
     return null;
 }
 
-function processarLinhaSemCabecalho(linha, opcoes, pastas, reuDoTexto) {
+function processarLinhaSemCabecalho(linha) {
     const partes = dividirLinhaAutomatica(linha);
     if (!partes || partes.campos.length < 3) return null;
     const campos = partes.campos;
@@ -381,15 +345,8 @@ function processarLinhaSemCabecalho(linha, opcoes, pastas, reuDoTexto) {
         break;
     }
 
-    const digitos = cnjDigits(processoBruto);
-    const pasta = normalizarPasta(indicePasta >= 0 ? campos[indicePasta] : '')
-        || opcoes.pastaPadrao
-        || pastas.get(digitos)
-        || '';
-    const reu = normalizarReu(indiceReu >= 0 ? campos[indiceReu] : '')
-        || opcoes.reuPadrao
-        || reuDoTexto
-        || '';
+    const pasta = normalizarPasta(indicePasta >= 0 ? campos[indicePasta] : '') || processo;
+    const reu = normalizarReu(indiceReu >= 0 ? campos[indiceReu] : '');
     const data = normalizarData(campos[indiceData]);
 
     return { registro: { base: [processo, pasta, reu, data], extras: new Map() } };
@@ -414,36 +371,28 @@ function montarResultado(registros, ignoradas, extrasConhecidos) {
     };
 }
 
-function analisarEntrada(texto, opcoes = {}) {
+function analisarEntrada(texto) {
     const linhas = prepararLinhas(texto);
     const extras = new Map();
     if (!linhas.length) return montarResultado([], 0, extras);
 
-    const pastas = extrairPastasDoAssunto(linhas);
     const registros = [];
     let ignoradas = 0;
     let bloco = null;
-    let reuDoTexto = '';
     let achouCabecalho = false;
 
     for (const linha of linhas) {
-        const reuDaLinha = extrairReuDoTexto(linha);
-        if (reuDaLinha) {
-            reuDoTexto = reuDaLinha;
-            continue;
-        }
         const cabecalho = reconhecerCabecalho(linha);
         if (cabecalho) {
             achouCabecalho = true;
             bloco = {
                 ...cabecalho,
-                extras: extrasDoCabecalho(cabecalho, extras),
-                reuDoTexto
+                extras: extrasDoCabecalho(cabecalho, extras)
             };
             continue;
         }
         if (!bloco) continue;
-        const resultado = processarLinhaComCabecalho(linha, bloco, opcoes, pastas);
+        const resultado = processarLinhaComCabecalho(linha, bloco);
         if (!resultado) continue;
         if (resultado.ignorada) {
             ignoradas += 1;
@@ -455,7 +404,7 @@ function analisarEntrada(texto, opcoes = {}) {
     if (achouCabecalho) return montarResultado(registros, ignoradas, extras);
 
     for (const linha of linhas) {
-        const resultado = processarLinhaSemCabecalho(linha, opcoes, pastas, reuDoTexto);
+        const resultado = processarLinhaSemCabecalho(linha);
         if (!resultado) continue;
         if (resultado.ignorada) {
             ignoradas += 1;
@@ -545,7 +494,7 @@ function renderTabela() {
     aviso.classList.toggle('hidden', avisos.length === 0);
 
     textoCopia = linhasAtuais.length
-        ? linhasAtuais.map((linha) => linha.join('\t')).join('\n')
+        ? linhasAtuais.map((linha) => linha.slice(0, 4).join('\t')).join('\n')
         : '';
     copiar.disabled = !linhasAtuais.length;
     csv.disabled = !linhasAtuais.length;
@@ -589,7 +538,7 @@ function baixarCsv() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'contratos.csv';
+    link.download = 'contratacoes.csv';
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -598,8 +547,6 @@ function baixarCsv() {
 
 function limpar() {
     document.getElementById('toolInput').value = '';
-    document.getElementById('reuPadrao').value = '';
-    document.getElementById('pastaPadrao').value = '';
     document.getElementById('resultsSection').classList.add('hidden');
     const erro = document.getElementById('errorMessage');
     erro.classList.add('hidden');
@@ -621,11 +568,7 @@ function limpar() {
 }
 
 function processar() {
-    const opcoes = {
-        reuPadrao: document.getElementById('reuPadrao').value.trim(),
-        pastaPadrao: document.getElementById('pastaPadrao').value.trim()
-    };
-    const resultado = analisarEntrada(document.getElementById('toolInput').value, opcoes);
+    const resultado = analisarEntrada(document.getElementById('toolInput').value);
     if (resultado.error) {
         mostrarErro(resultado.error);
         return;

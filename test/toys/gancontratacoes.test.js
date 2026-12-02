@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { carregarToy } from '../../testkit/index.js';
 
 async function abrir(t) {
-    const pagina = await carregarToy('gancontratos');
+    const pagina = await carregarToy('gancontratacoes');
     t.after(() => pagina.fechar());
     return pagina;
 }
@@ -33,25 +33,24 @@ async function textoDoCsv(pagina) {
     const blobs = espionarBlobs(pagina);
     pagina.clicar('#csvButton');
     assert.equal(pagina.registro.downloads.length, 1);
-    assert.equal(pagina.registro.downloads[0].nome, 'contratos.csv');
+    assert.equal(pagina.registro.downloads[0].nome, 'contratacoes.csv');
     const bytes = new Uint8Array(await blobs[0].arrayBuffer());
     assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
     return new TextDecoder().decode(bytes.slice(3));
 }
 
-test('Contratos — a tela nasce vazia, com os campos opcionais e os botões de saída desligados', async (t) => {
+test('Contratações — a tela nasce vazia, sem campos opcionais e com os botões de saída desligados', async (t) => {
     const pagina = await abrir(t);
 
-    assert.equal(pagina.documento.title, 'Contratos (tabela)');
-    assert.equal(pagina.texto('h1'), 'Contratos (tabela)');
-    assert.equal(pagina.texto('.brand p'), 'Transforme uma tabela copiada do e-mail em uma lista padronizada de contratos.');
+    assert.equal(pagina.documento.title, 'Contratações (tabela)');
+    assert.equal(pagina.texto('h1'), 'Contratações (tabela)');
+    assert.equal(pagina.texto('.brand p'), 'Transforme uma tabela copiada do e-mail em uma lista padronizada de contratações.');
     assert.equal(pagina.texto('#inputHint'), 'Cole a tabela copiada do e-mail. Aceita TSV, CSV e colunas separadas por ponto e vírgula.');
     assert.equal(pagina.seletor('#toolInput').value, '');
     assert.equal(pagina.seletor('#toolInput').placeholder, 'Cole a tabela aqui...');
-    assert.equal(pagina.seletor('#reuPadrao').value, '');
-    assert.equal(pagina.seletor('#reuPadrao').placeholder, 'Ex.: Águas do Rio');
-    assert.equal(pagina.seletor('#pastaPadrao').value, '');
-    assert.equal(pagina.seletor('#pastaPadrao').placeholder, 'Ex.: 5365752');
+    assert.equal(pagina.texto('.hint'), 'Linhas de outros executores são descartadas.');
+    assert.equal(pagina.existe('#reuPadrao'), false);
+    assert.equal(pagina.existe('#pastaPadrao'), false);
     assert.equal(pagina.texto('#runButton'), 'Processar');
     assert.equal(pagina.texto('#clearButton'), 'Limpar');
     assert.equal(pagina.texto('#copyButton'), 'Copiar TSV');
@@ -66,7 +65,7 @@ test('Contratos — a tela nasce vazia, com os campos opcionais e os botões de 
     assert.equal(pagina.html('#results'), '');
 });
 
-test('Contratos — TSV com as quatro colunas gera tabela, TSV sem cabeçalho e CSV com cabeçalho', async (t) => {
+test('Contratações — TSV com as quatro colunas gera tabela, TSV sem cabeçalho e CSV com cabeçalho', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -103,7 +102,7 @@ test('Contratos — TSV com as quatro colunas gera tabela, TSV sem cabeçalho e 
     );
 });
 
-test('Contratos — ponto e vírgula com campos entre aspas e aspas escapadas', async (t) => {
+test('Contratações — ponto e vírgula com campos entre aspas e aspas escapadas', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -125,7 +124,7 @@ test('Contratos — ponto e vírgula com campos entre aspas e aspas escapadas', 
     );
 });
 
-test('Contratos — CSV com vírgula, cabeçalho decorado e acentos preservados', async (t) => {
+test('Contratações — CSV com vírgula, cabeçalho decorado e acentos preservados', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -139,7 +138,7 @@ test('Contratos — CSV com vírgula, cabeçalho decorado e acentos preservados'
     ]);
 });
 
-test('Contratos — barra vertical e colunas alinhadas por dois espaços no mesmo texto', async (t) => {
+test('Contratações — barra vertical e colunas alinhadas por dois espaços no mesmo texto', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -156,7 +155,7 @@ test('Contratos — barra vertical e colunas alinhadas por dois espaços no mesm
     ]);
 });
 
-test('Contratos — tabela Águas do Rio filtra o executor e mantém a coluna adicional', async (t) => {
+test('Contratações — tabela Águas do Rio filtra o executor e mantém a coluna adicional', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -171,7 +170,7 @@ test('Contratos — tabela Águas do Rio filtra o executor e mantém a coluna ad
     ].join('\n'));
 
     assert.equal(pagina.texto('#resultSummary'), '2 linhas na tabela.');
-    assert.equal(pagina.texto('#warningMessage'), '2 linhas ignoradas por outro executor.');
+    assert.equal(pagina.texto('#warningMessage'), '2 linhas ignoradas por outro executor. 2 linhas sem Réu.');
     assert.equal(pagina.seletor('#warningMessage').classList.contains('hidden'), false);
     assert.deepEqual(cabecalhos(pagina), [
         'Núm. Processo',
@@ -181,12 +180,12 @@ test('Contratos — tabela Águas do Rio filtra o executor e mantém a coluna ad
         'Causa Raiz Unificada'
     ]);
     assert.deepEqual(linhas(pagina), [
-        ['0803951-83.2026.8.19.0058', '326010', 'Águas do Rio', '01/12/2026', 'Negativação indevida - Sem aviso prévio'],
-        ['0805051-56.2026.8.19.0029', '326035', 'Águas do Rio', '01/12/2026', 'Falha na prestação do serviço - Desbastecimento']
+        ['0803951-83.2026.8.19.0058', '326010', '', '01/12/2026', 'Negativação indevida - Sem aviso prévio'],
+        ['0805051-56.2026.8.19.0029', '326035', '', '01/12/2026', 'Falha na prestação do serviço - Desbastecimento']
     ]);
 });
 
-test('Contratos — assunto com pasta cliente, Cliente(segmento) como réu e Carteira como coluna adicional', async (t) => {
+test('Contratações — assunto não preenche pasta: sem a coluna, o processo repete na pasta cliente', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -205,16 +204,16 @@ test('Contratos — assunto com pasta cliente, Cliente(segmento) como réu e Car
         'CARTEIRA'
     ]);
     assert.deepEqual(linhas(pagina), [
-        ['0814150-04.2026.8.19.0206', '5365752', 'FAB', '02/12/2026', 'SANEAMENTO']
+        ['0814150-04.2026.8.19.0206', '0814150-04.2026.8.19.0206', 'FAB', '02/12/2026', 'SANEAMENTO']
     ]);
     assert.equal(
         await textoDoCsv(pagina),
         'Núm. Processo;Pasta Cliente;Réu;Data da Contratação;CARTEIRA\n'
-        + '0814150-04.2026.8.19.0206;5365752;FAB;02/12/2026;SANEAMENTO'
+        + '0814150-04.2026.8.19.0206;0814150-04.2026.8.19.0206;FAB;02/12/2026;SANEAMENTO'
     );
 });
 
-test('Contratos — linha sem cabeçalho usa o CNJ, a data e o executor', async (t) => {
+test('Contratações — linha sem cabeçalho usa o CNJ, a data e o executor', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -231,7 +230,7 @@ test('Contratos — linha sem cabeçalho usa o CNJ, a data e o executor', async 
     ]);
 });
 
-test('Contratos — tabela Santander filtra o executor e acrescenta as colunas adicionais na ordem da entrada', async (t) => {
+test('Contratações — tabela Santander filtra o executor e acrescenta as colunas adicionais na ordem da entrada', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -283,8 +282,8 @@ test('Contratos — tabela Santander filtra o executor e acrescenta as colunas a
     await pagina.aguardar(() => pagina.registro.clipboard.escritas.length === 1, { descricao: 'cópia TSV' });
     assert.equal(
         pagina.registro.clipboard.escritas[0],
-        '0372512-56.2026.8.18.0100\t02.02.033.000567708/26\tSantander - Santander - Agressores\t01/12/2026\t01/12/2026\tOLE\t\tCrédito Consignado\tProduto/serviço não solicitado\n'
-        + '0805604-58.2026.8.18.0028\t02.02.033.000566657/26\tSantander - Santander - Agressores\t01/12/2026\t01/12/2026\tOLE\tCAMILA\tCrédito Consignado\tProduto/serviço não solicitado'
+        '0372512-56.2026.8.18.0100\t02.02.033.000567708/26\tSantander - Santander - Agressores\t01/12/2026\n'
+        + '0805604-58.2026.8.18.0028\t02.02.033.000566657/26\tSantander - Santander - Agressores\t01/12/2026'
     );
 
     assert.equal(
@@ -295,7 +294,7 @@ test('Contratos — tabela Santander filtra o executor e acrescenta as colunas a
     );
 });
 
-test('Contratos — datas em vários formatos viram dd/mm/aaaa e as inválidas ficam como vieram', async (t) => {
+test('Contratações — datas em vários formatos viram dd/mm/aaaa e as inválidas ficam como vieram', async (t) => {
     const pagina = await abrir(t);
 
     const datas = [
@@ -339,11 +338,9 @@ test('Contratos — datas em vários formatos viram dd/mm/aaaa e as inválidas f
     assert.equal(pagina.texto('#warningMessage'), '1 linha sem data.');
 });
 
-test('Contratos — campos opcionais completam pasta e réu, e a coluna da tabela tem prioridade', async (t) => {
+test('Contratações — sem coluna de pasta o processo repete na pasta e sem réu a coluna fica vazia', async (t) => {
     const pagina = await abrir(t);
 
-    pagina.digitar('#reuPadrao', 'Águas do Rio');
-    pagina.digitar('#pastaPadrao', '99999');
     processar(pagina, [
         'Núm. Processo\tData Entrada\tExecutor',
         '00044695120268050103\t01/12/2026\tFERNANDO HENRIQUE'
@@ -351,41 +348,23 @@ test('Contratos — campos opcionais completam pasta e réu, e a coluna da tabel
 
     assert.deepEqual(cabecalhos(pagina), ['Núm. Processo', 'Pasta Cliente', 'Réu', 'Data da Contratação']);
     assert.deepEqual(linhas(pagina), [
-        ['0004469-51.2026.8.05.0103', '99999', 'Águas do Rio', '01/12/2026']
+        ['0004469-51.2026.8.05.0103', '0004469-51.2026.8.05.0103', '', '01/12/2026']
     ]);
-    assert.equal(pagina.seletor('#warningMessage').classList.contains('hidden'), true);
+    assert.equal(pagina.texto('#warningMessage'), '1 linha sem Réu.');
 
     pagina.clicar('#clearButton');
-    pagina.digitar('#reuPadrao', 'Outro cliente');
-    pagina.digitar('#pastaPadrao', '88888');
     processar(pagina, [
-        'Núm. Processo\tPasta Cliente\tCARTEIRA\tData Entrada\tExecutor',
-        '00044695120268050104\t45678\tBRADESCO\t02/12/2026\tFERNANDO HENRIQUE'
+        'Núm. Processo\tCARTEIRA\tData Entrada\tExecutor',
+        '00044695120268050104\tBRADESCO\t02/12/2026\tFERNANDO HENRIQUE'
     ].join('\n'));
 
     assert.deepEqual(linhas(pagina), [
-        ['0004469-51.2026.8.05.0104', '45678', 'BRADESCO', '02/12/2026']
+        ['0004469-51.2026.8.05.0104', '0004469-51.2026.8.05.0104', 'BRADESCO', '02/12/2026']
     ]);
     assert.deepEqual(cabecalhos(pagina), ['Núm. Processo', 'Pasta Cliente', 'Réu', 'Data da Contratação']);
 });
 
-test('Contratos — sem colunas e sem campos opcionais o aviso informa o que faltou', async (t) => {
-    const pagina = await abrir(t);
-
-    processar(pagina, [
-        'Segue o processo para cadastro.',
-        'Núm. Processo\tData Entrada\tExecutor',
-        '00044695120268050103\t01/12/2026\tFERNANDO HENRIQUE'
-    ].join('\n'));
-
-    assert.deepEqual(cabecalhos(pagina), ['Núm. Processo', 'Pasta Cliente', 'Réu', 'Data da Contratação']);
-    assert.deepEqual(linhas(pagina), [
-        ['0004469-51.2026.8.05.0103', '', '', '01/12/2026']
-    ]);
-    assert.equal(pagina.texto('#warningMessage'), '1 linha sem Pasta Cliente. 1 linha sem Réu.');
-});
-
-test('Contratos — duas tabelas no mesmo texto trocam colunas, delimitador e cliente', async (t) => {
+test('Contratações — duas tabelas no mesmo texto trocam colunas, delimitador e cliente', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -401,6 +380,7 @@ test('Contratos — duas tabelas no mesmo texto trocam colunas, delimitador e cl
     ].join('\n'));
 
     assert.equal(pagina.texto('#resultSummary'), '2 linhas na tabela.');
+    assert.equal(pagina.texto('#warningMessage'), '1 linha sem Réu.');
     assert.deepEqual(cabecalhos(pagina), [
         'Núm. Processo',
         'Pasta Cliente',
@@ -410,11 +390,11 @@ test('Contratos — duas tabelas no mesmo texto trocam colunas, delimitador e cl
     ]);
     assert.deepEqual(linhas(pagina), [
         ['5019538-79.2026.8.08.0030', '167261.0-5', 'BRADESCO', '02/12/2026', ''],
-        ['0803951-83.2026.8.19.0058', '326010', 'Águas do Rio', '01/12/2026', 'Negativação indevida']
+        ['0803951-83.2026.8.19.0058', '326010', '', '01/12/2026', 'Negativação indevida']
     ]);
 });
 
-test('Contratos — coluna adicional vazia em todas as linhas não entra na saída', async (t) => {
+test('Contratações — coluna adicional vazia em todas as linhas não entra na saída', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -428,7 +408,7 @@ test('Contratos — coluna adicional vazia em todas as linhas não entra na saí
     ]);
 });
 
-test('Contratos — entrada vazia processa zero linhas e não copia nem baixa', async (t) => {
+test('Contratações — entrada vazia processa zero linhas e não copia nem baixa', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, '   \n\t\n');
@@ -448,7 +428,7 @@ test('Contratos — entrada vazia processa zero linhas e não copia nem baixa', 
     assert.deepEqual(pagina.registro.downloads, []);
 });
 
-test('Contratos — texto sem tabela mostra erro e uma linha sem cabeçalho de outro executor é ignorada', async (t) => {
+test('Contratações — texto sem tabela mostra erro e uma linha sem cabeçalho de outro executor é ignorada', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, 'Bom dia!\nSegue o relatório.');
@@ -466,10 +446,9 @@ test('Contratos — texto sem tabela mostra erro e uma linha sem cabeçalho de o
     assert.deepEqual(linhas(pagina), []);
 });
 
-test('Contratos — processar de novo concatena linhas e novas colunas, e Limpar apaga tudo', async (t) => {
+test('Contratações — processar de novo concatena linhas e novas colunas, e Limpar apaga tudo', async (t) => {
     const pagina = await abrir(t);
 
-    pagina.digitar('#reuPadrao', 'Cliente antigo');
     processar(pagina, [
         'Processo\tPasta Cliente\tRéu\tData',
         '00044695120268050103\t45678\tCliente\t01/12/2026'
@@ -533,8 +512,6 @@ test('Contratos — processar de novo concatena linhas e novas colunas, e Limpar
     pagina.clicar('#clearButton');
 
     assert.equal(pagina.seletor('#toolInput').value, '');
-    assert.equal(pagina.seletor('#reuPadrao').value, '');
-    assert.equal(pagina.seletor('#pastaPadrao').value, '');
     assert.equal(pagina.seletor('#resultsSection').classList.contains('hidden'), true);
     assert.equal(pagina.seletor('#errorMessage').classList.contains('hidden'), true);
     assert.equal(pagina.texto('#errorMessage'), '');
@@ -548,7 +525,7 @@ test('Contratos — processar de novo concatena linhas e novas colunas, e Limpar
     assert.equal(pagina.documento.activeElement, pagina.seletor('#toolInput'));
 });
 
-test('Contratos — cópia usa o fallback quando a área de transferência falha', async (t) => {
+test('Contratações — cópia usa o fallback quando a área de transferência falha', async (t) => {
     const pagina = await abrir(t);
     const setTimeoutOriginal = pagina.janela.setTimeout;
     pagina.janela.setTimeout = (fn, ms = 0, ...resto) => setTimeoutOriginal(fn, Math.min(ms, 20), ...resto);
@@ -570,7 +547,7 @@ test('Contratos — cópia usa o fallback quando a área de transferência falha
     assert.equal(pagina.texto('#copyButton'), 'Copiar TSV');
 });
 
-test('Contratos — cabeçalhos extras vazios, duplicados e repetidos são tratados', async (t) => {
+test('Contratações — cabeçalhos extras vazios, duplicados e repetidos são tratados', async (t) => {
     const pagina = await abrir(t);
 
     processar(pagina, [
@@ -588,7 +565,7 @@ test('Contratos — cabeçalhos extras vazios, duplicados e repetidos são trata
     ]);
 });
 
-test('Contratos — funções internas tratam valores nulos e linhas incompletas', async (t) => {
+test('Contratações — funções internas tratam valores nulos e linhas incompletas', async (t) => {
     const pagina = await abrir(t);
 
     const dados = JSON.parse(pagina.script(`(() => {
@@ -608,29 +585,22 @@ test('Contratos — funções internas tratam valores nulos e linhas incompletas
             pastaNula: normalizarPasta(null),
             reuNulo: normalizarReu(null),
             linhasNulas: prepararLinhas(null),
-            reuTextoNulo: extrairReuDoTexto(null),
-            reuTextoProcesso: extrairReuDoTexto('Segue o processo para cadastro.'),
             statusNulo: pareceStatus(null),
             valorFora: valorNaColuna([], -1),
             campoNulo: campoCsv(null),
-            pastas: [...extrairPastasDoAssunto([
-                'linha - sem - cnj',
-                'ENC: PROCESSO - 0814150-04.2026.8.19.0206 - NOME - 2026-03-01 - 5365752 - FAB',
-                'ENC: PROCESSO - 0814150-04.2026.8.19.0206 - NOME - 5365752 - FAB'
-            ])],
             automaticaCurta: dividirLinhaAutomatica('uma linha'),
             automaticaOk: dividirLinhaAutomatica('a\\tb\\tc').campos.length,
-            semProcesso: processarLinhaSemCabecalho('01/12/2026\\t12345\\tBRADESCO\\tFERNANDO HENRIQUE', {}, new Map(), ''),
-            semData: processarLinhaSemCabecalho('2600948960\\t5001377-55.2026.8.08.0052\\tBRADESCO\\tFERNANDO HENRIQUE', {}, new Map(), ''),
-            outroExecutor: processarLinhaSemCabecalho('02/12/2026\\t2600948961\\t5001377-55.2026.8.08.0053\\tBRADESCO\\tJOÃO', {}, new Map(), ''),
-            semPasta: processarLinhaSemCabecalho('01/12/2026\\t5001377-55.2026.8.08.0054\\tBRADESCO\\tFERNANDO HENRIQUE', { pastaPadrao: '222', reuPadrao: 'Cliente' }, new Map(), ''),
-            semReu: processarLinhaSemCabecalho('01/12/2026\\t5001377-55.2026.8.08.0055\\tFERNANDO HENRIQUE', { pastaPadrao: '222', reuPadrao: 'Cliente' }, new Map(), ''),
-            pastaAntesDoExecutor: processarLinhaSemCabecalho('01/12/2026\\t2600948962\\t5001377-55.2026.8.08.0056\\tFERNANDO HENRIQUE', {}, new Map(), ''),
-            statusNoReu: processarLinhaSemCabecalho('01/12/2026\\t2600948963\\t5001377-55.2026.8.08.0057\\tBRADESCO\\tAGUARDANDO 123\\tFERNANDO HENRIQUE', {}, new Map(), ''),
-            dataECnjNoReu: processarLinhaSemCabecalho('01/12/2026\\t2600948964\\t5001377-55.2026.8.08.0058\\tBRADESCO\\t01/12/2026\\t5001377-55.2026.8.08.0099\\tFERNANDO HENRIQUE', {}, new Map(), ''),
+            semProcesso: processarLinhaSemCabecalho('01/12/2026\\t12345\\tBRADESCO\\tFERNANDO HENRIQUE'),
+            semData: processarLinhaSemCabecalho('2600948960\\t5001377-55.2026.8.08.0052\\tBRADESCO\\tFERNANDO HENRIQUE'),
+            outroExecutor: processarLinhaSemCabecalho('02/12/2026\\t2600948961\\t5001377-55.2026.8.08.0053\\tBRADESCO\\tJOÃO'),
+            semPasta: processarLinhaSemCabecalho('01/12/2026\\t5001377-55.2026.8.08.0054\\tBRADESCO\\tFERNANDO HENRIQUE'),
+            semReu: processarLinhaSemCabecalho('01/12/2026\\t5001377-55.2026.8.08.0055\\tFERNANDO HENRIQUE'),
+            pastaAntesDoExecutor: processarLinhaSemCabecalho('01/12/2026\\t2600948962\\t5001377-55.2026.8.08.0056\\tFERNANDO HENRIQUE'),
+            statusNoReu: processarLinhaSemCabecalho('01/12/2026\\t2600948963\\t5001377-55.2026.8.08.0057\\tBRADESCO\\tAGUARDANDO 123\\tFERNANDO HENRIQUE'),
+            dataECnjNoReu: processarLinhaSemCabecalho('01/12/2026\\t2600948964\\t5001377-55.2026.8.08.0058\\tBRADESCO\\t01/12/2026\\t5001377-55.2026.8.08.0099\\tFERNANDO HENRIQUE'),
             extraCabecalho: extrasDoCabecalho(cabecalhoExtra, extrasConhecidos),
             titulosExtras: [...extrasConhecidos.values()],
-            linhaTotal: processarLinhaComCabecalho('Total\\t\\t\\t', bloco, {}, new Map()),
+            linhaTotal: processarLinhaComCabecalho('Total\\t\\t\\t', bloco),
             analisePadrao: analisarEntrada('Processo\\tPasta Cliente\\tRéu\\tData\\n00044695120268050103\\t45678\\tCliente\\t01/12/2026')
         });
     })()`));
@@ -644,19 +614,16 @@ test('Contratos — funções internas tratam valores nulos e linhas incompletas
     assert.equal(dados.pastaNula, '');
     assert.equal(dados.reuNulo, '');
     assert.deepEqual(dados.linhasNulas, []);
-    assert.equal(dados.reuTextoNulo, '');
-    assert.equal(dados.reuTextoProcesso, '');
     assert.equal(dados.statusNulo, false);
     assert.equal(dados.valorFora, '');
     assert.equal(dados.campoNulo, '');
-    assert.deepEqual(dados.pastas, [['08141500420268190206', '5365752']]);
     assert.equal(dados.automaticaCurta, null);
     assert.equal(dados.automaticaOk, 3);
     assert.equal(dados.semProcesso, null);
     assert.equal(dados.semData, null);
     assert.deepEqual(dados.outroExecutor, { ignorada: true });
-    assert.deepEqual(dados.semPasta.registro.base, ['5001377-55.2026.8.08.0054', '222', 'BRADESCO', '01/12/2026']);
-    assert.deepEqual(dados.semReu.registro.base, ['5001377-55.2026.8.08.0055', '222', 'Cliente', '01/12/2026']);
+    assert.deepEqual(dados.semPasta.registro.base, ['5001377-55.2026.8.08.0054', '5001377-55.2026.8.08.0054', 'BRADESCO', '01/12/2026']);
+    assert.deepEqual(dados.semReu.registro.base, ['5001377-55.2026.8.08.0055', '5001377-55.2026.8.08.0055', '', '01/12/2026']);
     assert.deepEqual(dados.pastaAntesDoExecutor.registro.base, ['5001377-55.2026.8.08.0056', '2600948962', '', '01/12/2026']);
     assert.deepEqual(dados.statusNoReu.registro.base, ['5001377-55.2026.8.08.0057', '2600948963', 'BRADESCO', '01/12/2026']);
     assert.deepEqual(dados.dataECnjNoReu.registro.base, ['5001377-55.2026.8.08.0058', '2600948964', 'BRADESCO', '01/12/2026']);
