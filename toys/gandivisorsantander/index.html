@@ -90,6 +90,13 @@
                             <i class="bi bi-upload"></i>Selecionar PDFs
                         </button>
                         <p class="hint">Use Ctrl+Clique para selecionar vários arquivos.</p>
+                        <hr class="divider" style="margin: 14px 0;">
+                        <label class="input-label" for="destinationBtn">Pasta de destino</label>
+                        <button class="btn btn-outline btn-block" id="destinationBtn" type="button" onclick="selecionarPastaDestino()">
+                            <i class="bi bi-folder2-open"></i>Escolher pasta
+                        </button>
+                        <p class="folder-selected" id="destinationName">Downloads (sem pasta escolhida)</p>
+                        <p class="hint">Sem pasta escolhida, os PDFs são baixados.</p>
                     </div>
                     <div id="filesQueue" class="summary"></div>
                 </div>
@@ -299,6 +306,7 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <script src="../shared/state.js"></script>
+    <script src="../shared/request-id.js"></script>
     <script src="scripts.js"></script>
 </body>
 </html>

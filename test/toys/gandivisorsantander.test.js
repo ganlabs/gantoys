@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carregarToy, criarPdfjsFake } from '../../testkit/index.js';
+import {
+    carregarToy,
+    criarPdfjsFake,
+    desativarSeletorDePasta,
+    enfileirarPastas,
+    falharSeletorDePasta,
+    montarArvore,
+} from '../../testkit/index.js';
 
 const CNJ = '5710472-75.2025.8.09.0051';
 const CNJ_CRU = '57104727520258090051';
@@ -115,6 +122,8 @@ test('Divisor Santander — a tela nasce na etapa 1, no modo Automático e sem f
     assert.equal(pagina.seletor('#actionButtonsCustom').style.display, 'none');
     assert.equal(pagina.seletor('#cnjWarning').style.display, 'none');
     assert.equal(pagina.texto('#detectedCNJ'), '-');
+    assert.equal(pagina.texto('#destinationName'), 'Downloads (sem pasta escolhida)');
+    assert.equal(pagina.texto('#destinationBtn'), 'Escolher pasta');
     assert.equal(pagina.html('#filesQueue'), '');
     assert.equal(pagina.todos('#toastContainer .toast').length, 0);
 });
@@ -929,4 +938,195 @@ test('Divisor Santander — formatarCNJ reescreve os 20 dígitos e recusa o rest
     assert.equal(pagina.janela.formatarCNJ('5710472-75.2025.8.09.0051'), CNJ);
     assert.equal(pagina.janela.formatarCNJ('123'), null);
     assert.equal(pagina.janela.formatarCNJ(''), null);
+});
+
+test('Divisor Santander — grava os divididos na pasta de destino escolhida', async (t) => {
+    const pagina = await abrirDivisor(t);
+    const destino = await montarArvore('Destino', {});
+    enfileirarPastas(pagina, destino);
+
+    pagina.clicar('#destinationBtn');
+    await pagina.aguardar(() => pagina.texto('#destinationName') === 'Destino', { descricao: 'pasta de destino' });
+    assert.equal(pagina.seletor('#destinationName').classList.contains('ready'), true);
+    assert.equal(pagina.texto('#destinationBtn'), 'Trocar pasta');
+
+    await carregarUm(pagina, `documento ${CNJ}.pdf`);
+    pagina.digitar('#fimInicial', '1');
+    pagina.clicar('#btnProcessar');
+    await pagina.aguardar(() => destino.escritas.length === 2, { descricao: 'dois PDFs na pasta' });
+
+    assert.deepEqual(destino.caminhos(), [`Docs Inicial${SUFIXO}.pdf`, `Inicial${SUFIXO}.pdf`]);
+    assert.deepEqual(pagina.registro.downloads, []);
+
+    await pagina.aguardar(() => textoPlano(pagina, '#resultMessage').includes('Processamento concluído!'), {
+        descricao: 'resumo final',
+        timeout: 6000,
+    });
+    const resumo = textoPlano(pagina, '#resultMessage');
+    assert.match(resumo, /Processados com sucesso: 1/);
+    assert.match(resumo, /Os arquivos foram gravados na pasta Destino\./);
+    assert.doesNotMatch(resumo, /Downloads/);
+});
+
+test('Divisor Santander — usa a ponte do app para escolher a pasta e gravar', async (t) => {
+    const pagina = await abrirDivisor(t);
+    const enviados = [];
+    const arquivos = [];
+
+    Object.defineProperty(pagina.janela, 'parent', {
+        configurable: true,
+        value: {
+            postMessage(mensagem) {
+                enviados.push(mensagem);
+                if (mensagem.type === 'gantoys-directory-picker-request') {
+                    pagina.janela.dispatchEvent(new pagina.janela.MessageEvent('message', {
+                        data: {
+                            type: 'gantoys-directory-picker-result',
+                            requestId: mensagem.requestId,
+                            directory: { id: 'dir-1', name: 'Destino App' }
+                        }
+                    }));
+                }
+                if (mensagem.type === 'gantoys-file-request') {
+                    arquivos.push({ name: mensagem.name, directoryId: mensagem.directoryId });
+                    pagina.janela.dispatchEvent(new pagina.janela.MessageEvent('message', {
+                        data: {
+                            type: 'gantoys-file-result',
+                            requestId: mensagem.requestId,
+                            result: {}
+                        }
+                    }));
+                }
+            }
+        }
+    });
+
+    pagina.clicar('#destinationBtn');
+    await pagina.aguardar(() => pagina.texto('#destinationName') === 'Destino App', { descricao: 'pasta pela ponte' });
+    assert.equal(enviados[0].type, 'gantoys-directory-picker-request');
+
+    await carregarUm(pagina, `documento ${CNJ}.pdf`);
+    pagina.digitar('#fimInicial', '1');
+    pagina.clicar('#btnProcessar');
+    await pagina.aguardar(() => arquivos.length === 2, { descricao: 'dois arquivos pela ponte' });
+
+    assert.deepEqual(arquivos.map((item) => item.name), [`Inicial${SUFIXO}.pdf`, `Docs Inicial${SUFIXO}.pdf`]);
+    assert.deepEqual(arquivos.map((item) => item.directoryId), ['dir-1', 'dir-1']);
+    assert.deepEqual(pagina.registro.downloads, []);
+});
+
+test('Divisor Santander — cancelar a pasta mantém downloads e ausência de seletor avisa', async (t) => {
+    const pagina = await abrirDivisor(t);
+
+    falharSeletorDePasta(pagina, 'AbortError', 'Seleção cancelada.');
+    pagina.clicar('#destinationBtn');
+    await pagina.tick(20);
+    assert.equal(pagina.texto('#destinationName'), 'Downloads (sem pasta escolhida)');
+    assert.deepEqual(pagina.alertas, []);
+
+    desativarSeletorDePasta(pagina);
+    pagina.clicar('#destinationBtn');
+    await pagina.tick(20);
+    assert.deepEqual(pagina.alertas, ['Este navegador não permite escolher pasta. Os PDFs serão baixados.']);
+});
+
+test('Divisor Santander — falha ao gravar na pasta avisa e cai no download', async (t) => {
+    const pagina = await abrirDivisor(t);
+    const destino = await montarArvore('Destino', {});
+    destino.negarCriacao = true;
+    enfileirarPastas(pagina, destino);
+
+    pagina.clicar('#destinationBtn');
+    await pagina.aguardar(() => pagina.texto('#destinationName') === 'Destino', { descricao: 'pasta de destino' });
+
+    await carregarUm(pagina, `documento ${CNJ}.pdf`);
+    pagina.digitar('#fimInicial', '1');
+    pagina.clicar('#btnProcessar');
+    await pagina.aguardar(() => pagina.registro.downloads.length === 2, { descricao: 'dois downloads' });
+
+    assert.match(pagina.alertas[0], /^Não foi possível gravar "Inicial/);
+    assert.deepEqual(pagina.registro.downloads.map((item) => item.nome), [`Inicial${SUFIXO}.pdf`, `Docs Inicial${SUFIXO}.pdf`]);
+    assert.equal(pagina.texto('#destinationName'), 'Downloads (sem pasta escolhida)');
+    assert.equal(pagina.texto('#destinationBtn'), 'Escolher pasta');
+});
+
+test('Divisor Santander — erro do seletor direto de pasta aparece no alerta', async (t) => {
+    const pagina = await abrirDivisor(t);
+    pagina.janela.showDirectoryPicker = async () => {
+        const erro = new Error('Sem permissão.');
+        erro.name = 'NotAllowedError';
+        throw erro;
+    };
+
+    pagina.clicar('#destinationBtn');
+    await pagina.tick(20);
+
+    assert.deepEqual(pagina.alertas, ['Não foi possível selecionar a pasta de destino.\n\nSem permissão.']);
+    assert.equal(pagina.texto('#destinationName'), 'Downloads (sem pasta escolhida)');
+});
+
+test('Divisor Santander — erro da ponte ao escolher a pasta aparece no alerta', async (t) => {
+    const pagina = await abrirDivisor(t);
+    Object.defineProperty(pagina.janela, 'parent', {
+        configurable: true,
+        value: {
+            postMessage(mensagem) {
+                if (mensagem.type !== 'gantoys-directory-picker-request') return;
+                pagina.janela.dispatchEvent(new pagina.janela.MessageEvent('message', {
+                    data: {
+                        type: 'gantoys-directory-picker-result',
+                        requestId: mensagem.requestId,
+                        error: { name: 'NotAllowedError', message: 'Permissão negada.' }
+                    }
+                }));
+            }
+        }
+    });
+
+    pagina.clicar('#destinationBtn');
+    await pagina.aguardar(() => pagina.alertas.length === 1, { descricao: 'alerta da ponte' });
+
+    assert.deepEqual(pagina.alertas, ['Não foi possível selecionar a pasta de destino.\n\nPermissão negada.']);
+    assert.equal(pagina.texto('#destinationName'), 'Downloads (sem pasta escolhida)');
+});
+
+test('Divisor Santander — erro da ponte ao gravar avisa e cai no download', async (t) => {
+    const pagina = await abrirDivisor(t);
+    Object.defineProperty(pagina.janela, 'parent', {
+        configurable: true,
+        value: {
+            postMessage(mensagem) {
+                if (mensagem.type === 'gantoys-directory-picker-request') {
+                    pagina.janela.dispatchEvent(new pagina.janela.MessageEvent('message', {
+                        data: {
+                            type: 'gantoys-directory-picker-result',
+                            requestId: mensagem.requestId,
+                            directory: { id: 'dir-1', name: 'Destino App' }
+                        }
+                    }));
+                }
+                if (mensagem.type === 'gantoys-file-request') {
+                    pagina.janela.dispatchEvent(new pagina.janela.MessageEvent('message', {
+                        data: {
+                            type: 'gantoys-file-result',
+                            requestId: mensagem.requestId,
+                            error: { name: 'NotAllowedError', message: 'Sem permissão.' }
+                        }
+                    }));
+                }
+            }
+        }
+    });
+
+    pagina.clicar('#destinationBtn');
+    await pagina.aguardar(() => pagina.texto('#destinationName') === 'Destino App', { descricao: 'pasta pela ponte' });
+    await carregarUm(pagina, `documento ${CNJ}.pdf`);
+    pagina.digitar('#fimInicial', '1');
+    pagina.clicar('#btnProcessar');
+    await pagina.aguardar(() => pagina.registro.downloads.length === 2, { descricao: 'dois downloads' });
+
+    assert.match(pagina.alertas[0], /^Não foi possível gravar "Inicial/);
+    assert.deepEqual(pagina.registro.downloads.map((item) => item.nome), [`Inicial${SUFIXO}.pdf`, `Docs Inicial${SUFIXO}.pdf`]);
+    assert.equal(pagina.texto('#destinationName'), 'Downloads (sem pasta escolhida)');
+    assert.equal(pagina.texto('#destinationBtn'), 'Escolher pasta');
 });

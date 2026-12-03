@@ -18,6 +18,7 @@ let currentFileIndex = 0;
 let currentFile = null;
 let numeroCNJ = '';
 let fileStatuses = [];
+let destinoPasta = null;
 
 // Busca no PDF
 let searchResults = [];
@@ -532,7 +533,7 @@ async function processarDivisao() {
         const bytesInicial = await pdfInicial.save();
         
         // Download Inicial
-        baixarPDF(bytesInicial, `Inicial${sufixoCNJ}.pdf`);
+        await salvarPdf(bytesInicial, `Inicial${sufixoCNJ}.pdf`);
         
         // Criar PDF "Docs da Inicial" (páginas antes + depois da inicial)
         const temPaginasAntes = inicio > 1;
@@ -567,7 +568,7 @@ async function processarDivisao() {
             const bytesDocs = await pdfDocs.save();
             
             // Download Docs
-            baixarPDF(bytesDocs, `Docs Inicial${sufixoCNJ}.pdf`);
+            await salvarPdf(bytesDocs, `Docs Inicial${sufixoCNJ}.pdf`);
         }
         
         progressText.textContent = 'Concluído!';
@@ -582,7 +583,11 @@ async function processarDivisao() {
             resultSection.style.display = 'block';
             
             const numArquivos = (temPaginasAntes || temPaginasDepois) ? 2 : 1;
-            mostrarFimDeArquivo(`${numArquivos} PDF(s) baixado(s) com sucesso!`);
+            mostrarFimDeArquivo(
+                destinoPasta
+                    ? `${numArquivos} PDF(s) gravado(s) na pasta ${destinoPasta.name}.`
+                    : `${numArquivos} PDF(s) baixado(s) com sucesso!`
+            );
             
             // Resetar botão
             btnProcessar.disabled = false;
@@ -638,6 +643,114 @@ function baixarPDF(pdfBytes, nomeArquivo) {
     return new Promise(resolve => setTimeout(resolve, 500));
 }
 
+function pedirPastaApp(mode) {
+    return new Promise((resolve, reject) => {
+        const requestId = window.ganRequestId();
+        function receiveResult(event) {
+            const data = event.data;
+            if (!data || data.type !== 'gantoys-directory-picker-result' || data.requestId !== requestId) return;
+            window.removeEventListener('message', receiveResult);
+            if (data.error) {
+                const error = new Error(data.error.message);
+                error.name = data.error.name;
+                reject(error);
+                return;
+            }
+            resolve(data.directory);
+        }
+        window.addEventListener('message', receiveResult);
+        window.parent.postMessage({ type: 'gantoys-directory-picker-request', requestId, mode }, '*');
+    });
+}
+
+async function selecionarPastaDestino() {
+    try {
+        if (window.parent && window.parent !== window) {
+            const directory = await pedirPastaApp('readwrite');
+            destinoPasta = { tipo: 'app', id: directory.id, name: directory.name };
+        } else if (typeof window.showDirectoryPicker === 'function') {
+            const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            destinoPasta = { tipo: 'handle', handle, name: handle.name };
+        } else {
+            alert('Este navegador não permite escolher pasta. Os PDFs serão baixados.');
+            return;
+        }
+        atualizarDestinoUI();
+    } catch (error) {
+        if (error && error.name === 'AbortError') return;
+        alert(`Não foi possível selecionar a pasta de destino.\n\n${(error && error.message) || ''}`.trim());
+    }
+}
+
+function atualizarDestinoUI() {
+    const nome = document.getElementById('destinationName');
+    const botao = document.getElementById('destinationBtn');
+    if (!nome || !botao) return;
+    nome.textContent = destinoPasta ? destinoPasta.name : 'Downloads (sem pasta escolhida)';
+    nome.classList.toggle('ready', Boolean(destinoPasta));
+    botao.innerHTML = destinoPasta
+        ? '<i class="bi bi-folder2-open"></i>Trocar pasta'
+        : '<i class="bi bi-folder2-open"></i>Escolher pasta';
+}
+
+function gravarPdfApp(directoryId, nomeArquivo, bytes) {
+    return new Promise((resolve, reject) => {
+        const requestId = window.ganRequestId();
+        function receiveResult(event) {
+            const data = event.data;
+            if (!data || data.type !== 'gantoys-file-result' || data.requestId !== requestId) return;
+            window.removeEventListener('message', receiveResult);
+            if (data.error) {
+                const error = new Error(data.error.message);
+                error.name = data.error.name;
+                reject(error);
+                return;
+            }
+            resolve(data.result);
+        }
+        window.addEventListener('message', receiveResult);
+        window.parent.postMessage({
+            type: 'gantoys-file-request',
+            requestId,
+            directoryId,
+            action: 'write',
+            name: nomeArquivo,
+            bytes
+        }, '*');
+    });
+}
+
+async function gravarPdfNaPasta(handle, nomeArquivo, bytes) {
+    const fileHandle = await handle.getFileHandle(nomeArquivo, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(new Blob([bytes], { type: 'application/pdf' }));
+    await writable.close();
+}
+
+async function salvarPdf(pdfBytes, nomeArquivo) {
+    if (!destinoPasta) {
+        // Mantém o comportamento antigo: o download é disparado e o toy segue
+        // sem esperar a pausa de meio segundo entre arquivos.
+        baixarPDF(pdfBytes, nomeArquivo);
+        return;
+    }
+
+    try {
+        if (destinoPasta.tipo === 'app') {
+            await gravarPdfApp(destinoPasta.id, nomeArquivo, pdfBytes);
+        } else {
+            await gravarPdfNaPasta(destinoPasta.handle, nomeArquivo, pdfBytes);
+        }
+        return;
+    } catch (error) {
+        console.error('Erro ao gravar na pasta de destino:', error);
+        alert(`Não foi possível gravar "${nomeArquivo}" na pasta de destino.\n\n${error.message}\n\nO arquivo será baixado.`);
+        destinoPasta = null;
+        atualizarDestinoUI();
+        baixarPDF(pdfBytes, nomeArquivo);
+    }
+}
+
 // Finalizar processamento
 function finalizarProcessamento() {
     document.getElementById('viewerSection').style.display = 'none';
@@ -669,8 +782,19 @@ function finalizarProcessamento() {
     ];
 
     const rodape = document.createElement('strong');
-    rodape.append(...partesComIcone('bi bi-download', ' Os arquivos foram baixados para sua pasta Downloads.'));
+    if (destinoPasta) {
+        rodape.append(...partesComIcone('bi bi-folder2-open', ` Os arquivos foram gravados na pasta ${destinoPasta.name}.`));
+        destino.replaceChildren(
+            titulo, quebra(),
+            subtitulo, quebra(), quebra(),
+            ...linhas.flatMap(([classe, conteudo]) => [...partesComIcone(classe, conteudo), quebra()]),
+            quebra(),
+            rodape
+        );
+        return;
+    }
 
+    rodape.append(...partesComIcone('bi bi-download', ' Os arquivos foram baixados para sua pasta Downloads.'));
     destino.replaceChildren(
         titulo, quebra(),
         subtitulo, quebra(), quebra(),
@@ -694,6 +818,8 @@ function limparTudo() {
         currentFileIndex = 0;
         currentFile = null;
         numeroCNJ = '';
+        destinoPasta = null;
+        atualizarDestinoUI();
         
         document.getElementById('pdfInput').value = '';
         document.getElementById('filesQueue').classList.remove('visible');
@@ -1064,7 +1190,7 @@ async function processarDivisoesCustom() {
             // Salvar e baixar
             const pdfBytes = await newPdf.save();
             const nomeArquivo = `${div.nome}${sufixoCNJ}.pdf`;
-            baixarPDF(pdfBytes, nomeArquivo);
+            await salvarPdf(pdfBytes, nomeArquivo);
             
             // Pequeno delay para não sobrecarregar
             await new Promise(resolve => setTimeout(resolve, 200));
@@ -1081,7 +1207,11 @@ async function processarDivisoesCustom() {
             progressSection.style.display = 'none';
             resultSection.style.display = 'block';
             
-            mostrarFimDeArquivo(`${totalDivisoes} PDF(s) criado(s) com sucesso!`);
+            mostrarFimDeArquivo(
+                destinoPasta
+                    ? `${totalDivisoes} PDF(s) gravado(s) na pasta ${destinoPasta.name}.`
+                    : `${totalDivisoes} PDF(s) criado(s) com sucesso!`
+            );
             
             // Resetar botão
             btnProcessar.disabled = false;
