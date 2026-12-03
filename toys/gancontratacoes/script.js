@@ -281,7 +281,7 @@ function extrasDoCabecalho(cabecalho, extrasConhecidos) {
     return extras;
 }
 
-function processarLinhaComCabecalho(linha, bloco) {
+function processarLinhaComCabecalho(linha, bloco, opcoes = {}) {
     const campos = dividirLinha(linha, bloco.delimitador);
     const processoBruto = valorNaColuna(campos, bloco.mapa.processo);
     const processo = normalizarProcesso(processoBruto);
@@ -309,6 +309,9 @@ function processarLinhaComCabecalho(linha, bloco) {
         reu = '';
     }
 
+    const reuManual = normalizarReu(opcoes.reuPadrao || '');
+    if (reuManual) reu = reuManual;
+
     return { registro: { base: [processo, pasta, reu, data], extras } };
 }
 
@@ -320,7 +323,7 @@ function dividirLinhaAutomatica(linha) {
     return null;
 }
 
-function processarLinhaSemCabecalho(linha) {
+function processarLinhaSemCabecalho(linha, opcoes = {}) {
     const partes = dividirLinhaAutomatica(linha);
     if (!partes || partes.campos.length < 3) return null;
     const campos = partes.campos;
@@ -361,7 +364,8 @@ function processarLinhaSemCabecalho(linha) {
 
     const pasta = normalizarPasta(indicePasta >= 0 ? campos[indicePasta] : '') || processo;
     const reuBruto = normalizarReu(indiceReu >= 0 ? campos[indiceReu] : '');
-    const reu = ehSemAdvogado(reuBruto) ? '' : reuBruto;
+    const reuTabela = ehSemAdvogado(reuBruto) ? '' : reuBruto;
+    const reu = normalizarReu(opcoes.reuPadrao || '') || reuTabela;
     const data = normalizarData(campos[indiceData]);
 
     return { registro: { base: [processo, pasta, reu, data], extras: new Map() } };
@@ -386,7 +390,7 @@ function montarResultado(registros, ignoradas, extrasConhecidos) {
     };
 }
 
-function analisarEntrada(texto) {
+function analisarEntrada(texto, opcoes = {}) {
     const linhas = prepararLinhas(texto);
     const extras = new Map();
     if (!linhas.length) return montarResultado([], 0, extras);
@@ -407,7 +411,7 @@ function analisarEntrada(texto) {
             continue;
         }
         if (!bloco) continue;
-        const resultado = processarLinhaComCabecalho(linha, bloco);
+        const resultado = processarLinhaComCabecalho(linha, bloco, opcoes);
         if (!resultado) continue;
         if (resultado.ignorada) {
             ignoradas += 1;
@@ -419,7 +423,7 @@ function analisarEntrada(texto) {
     if (achouCabecalho) return montarResultado(registros, ignoradas, extras);
 
     for (const linha of linhas) {
-        const resultado = processarLinhaSemCabecalho(linha);
+        const resultado = processarLinhaSemCabecalho(linha, opcoes);
         if (!resultado) continue;
         if (resultado.ignorada) {
             ignoradas += 1;
@@ -570,8 +574,16 @@ function baixarCsv() {
     URL.revokeObjectURL(url);
 }
 
+function limparEntrada() {
+    const input = document.getElementById('toolInput');
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+}
+
 function limpar() {
     document.getElementById('toolInput').value = '';
+    document.getElementById('reuPadrao').value = '';
     document.getElementById('resultsSection').classList.add('hidden');
     const erro = document.getElementById('errorMessage');
     erro.classList.add('hidden');
@@ -593,7 +605,10 @@ function limpar() {
 }
 
 function processar() {
-    const resultado = analisarEntrada(document.getElementById('toolInput').value);
+    const opcoes = {
+        reuPadrao: document.getElementById('reuPadrao').value.trim()
+    };
+    const resultado = analisarEntrada(document.getElementById('toolInput').value, opcoes);
     if (resultado.error) {
         mostrarErro(resultado.error);
         return;
@@ -609,4 +624,5 @@ function processar() {
 document.getElementById('runButton').addEventListener('click', processar);
 document.getElementById('copyButton').addEventListener('click', copiarResultado);
 document.getElementById('csvButton').addEventListener('click', baixarCsv);
+document.getElementById('clearInputButton').addEventListener('click', limparEntrada);
 document.getElementById('clearButton').addEventListener('click', limpar);

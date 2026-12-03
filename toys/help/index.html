@@ -568,7 +568,7 @@ O valor `SEM ADVOGADO` ou `SEM ADV` não entra em `Réu`. Ele vai para a coluna 
 
 ## Colunas ausentes
 
-Quando a tabela não tem a coluna de Pasta Cliente, o número do processo repete nessa coluna. Quando não tem a coluna de Réu, a coluna fica vazia. Não há campo manual de preenchimento.
+Quando a tabela não tem a coluna de Pasta Cliente, o número do processo repete nessa coluna. Para o réu, use o campo `Nome do réu`: se estiver preenchido, ele substitui o réu da tabela; se estiver vazio, vale o réu da tabela. Sem coluna e sem campo, a coluna fica vazia.
 
 ## Tabela sem cabeçalho
 
@@ -586,7 +586,7 @@ A tabela da tela mostra os cabeçalhos. As quatro primeiras colunas são `Núm. 
 
 Cada processamento acrescenta as linhas novas ao fim da tabela. Se a tabela nova tiver uma coluna que ainda não existe, a coluna entra no fim e as linhas antigas recebem vazio. Se a tabela nova não tiver uma coluna existente, as linhas novas recebem vazio nessa coluna.
 
-O botão `Limpar`, ao lado de `Processar`, apaga a entrada e a tabela acumulada.
+O botão `Limpar entrada` apaga somente o texto colado; a tabela e o nome do réu continuam. O botão `Limpar` apaga a entrada, o nome do réu e a tabela acumulada.
 
 - **Copiar TSV** — copia as quatro colunas principais da tabela acumulada para a área de transferência em TSV, sem cabeçalho.
 - **Baixar CSV** — baixa `contratacoes_<dd-mm-aaaa>_<hh-mm>.csv` com a tabela completa, com cabeçalho, em UTF-8 com marca de ordem de bytes e campos separados por ponto e vírgula.

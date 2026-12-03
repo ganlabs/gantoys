@@ -48,10 +48,12 @@ test('Contratações — a tela nasce vazia, sem campos opcionais e com os botõ
     assert.equal(pagina.texto('#inputHint'), 'Cole a tabela copiada do e-mail. Aceita TSV, CSV e colunas separadas por ponto e vírgula.');
     assert.equal(pagina.seletor('#toolInput').value, '');
     assert.equal(pagina.seletor('#toolInput').placeholder, 'Cole a tabela aqui...');
-    assert.equal(pagina.texto('.hint'), 'Linhas de outros executores são descartadas.');
-    assert.equal(pagina.existe('#reuPadrao'), false);
+    assert.equal(pagina.texto('.hint'), 'Se preenchido, o nome do réu substitui o valor da tabela. Linhas de outros executores são descartadas.');
+    assert.equal(pagina.seletor('#reuPadrao').value, '');
+    assert.equal(pagina.seletor('#reuPadrao').placeholder, 'Ex.: Águas do Rio');
     assert.equal(pagina.existe('#pastaPadrao'), false);
     assert.equal(pagina.texto('#runButton'), 'Processar');
+    assert.equal(pagina.texto('#clearInputButton'), 'Limpar entrada');
     assert.equal(pagina.texto('#clearButton'), 'Limpar');
     assert.equal(pagina.texto('#copyButton'), 'Copiar TSV');
     assert.equal(pagina.texto('#csvButton'), 'Baixar CSV');
@@ -155,8 +157,9 @@ test('Contratações — barra vertical e colunas alinhadas por dois espaços no
     ]);
 });
 
-test('Contratações — tabela Águas do Rio filtra o executor e mantém a coluna adicional', async (t) => {
+test('Contratações — tabela Águas do Rio usa o nome do réu informado e mantém a coluna adicional', async (t) => {
     const pagina = await abrir(t);
+    pagina.digitar('#reuPadrao', 'Águas do Rio');
 
     processar(pagina, [
         'Bom dia!',
@@ -170,7 +173,7 @@ test('Contratações — tabela Águas do Rio filtra o executor e mantém a colu
     ].join('\n'));
 
     assert.equal(pagina.texto('#resultSummary'), '2 linhas na tabela.');
-    assert.equal(pagina.texto('#warningMessage'), '2 linhas ignoradas por outro executor. 2 linhas sem Réu.');
+    assert.equal(pagina.texto('#warningMessage'), '2 linhas ignoradas por outro executor.');
     assert.equal(pagina.seletor('#warningMessage').classList.contains('hidden'), false);
     assert.deepEqual(cabecalhos(pagina), [
         'Núm. Processo',
@@ -180,8 +183,8 @@ test('Contratações — tabela Águas do Rio filtra o executor e mantém a colu
         'Causa Raiz Unificada'
     ]);
     assert.deepEqual(linhas(pagina), [
-        ['0803951-83.2026.8.19.0058', '326010', '', '01/12/2026', 'Negativação indevida - Sem aviso prévio'],
-        ['0805051-56.2026.8.19.0029', '326035', '', '01/12/2026', 'Falha na prestação do serviço - Desbastecimento']
+        ['0803951-83.2026.8.19.0058', '326010', 'Águas do Rio', '01/12/2026', 'Negativação indevida - Sem aviso prévio'],
+        ['0805051-56.2026.8.19.0029', '326035', 'Águas do Rio', '01/12/2026', 'Falha na prestação do serviço - Desbastecimento']
     ]);
 });
 
@@ -416,6 +419,71 @@ test('Contratações — sem coluna de pasta o processo repete na pasta e sem r�
         ['0004469-51.2026.8.05.0104', '0004469-51.2026.8.05.0104', 'BRADESCO', '02/12/2026']
     ]);
     assert.deepEqual(cabecalhos(pagina), ['Núm. Processo', 'Pasta Cliente', 'Réu', 'Data da Contratação']);
+});
+
+test('Contratações — nome do réu preenche a coluna e substitui o réu da tabela', async (t) => {
+    const pagina = await abrir(t);
+
+    pagina.digitar('#reuPadrao', 'Prolagos');
+    processar(pagina, [
+        'Núm. Processo\tCARTEIRA\tData Entrada\tExecutor',
+        '00044695120268050103\tBRADESCO\t01/12/2026\tFERNANDO HENRIQUE'
+    ].join('\n'));
+    assert.deepEqual(linhas(pagina), [
+        ['0004469-51.2026.8.05.0103', '0004469-51.2026.8.05.0103', 'Prolagos', '01/12/2026']
+    ]);
+
+    pagina.clicar('#clearButton');
+    processar(pagina, [
+        'Núm. Processo\tCARTEIRA\tData Entrada\tExecutor',
+        '00044695120268050104\tBRADESCO\t02/12/2026\tFERNANDO HENRIQUE'
+    ].join('\n'));
+    assert.deepEqual(linhas(pagina), [
+        ['0004469-51.2026.8.05.0104', '0004469-51.2026.8.05.0104', 'BRADESCO', '02/12/2026']
+    ]);
+});
+
+test('Contratações — Limpar entrada apaga só o texto; Limpar apaga tudo', async (t) => {
+    const pagina = await abrir(t);
+
+    pagina.digitar('#reuPadrao', 'Cliente');
+    processar(pagina, [
+        'Processo\tPasta Cliente\tRéu\tData',
+        '00044695120268050103\t45678\tTabela\t01/12/2026'
+    ].join('\n'));
+    assert.equal(pagina.texto('#resultSummary'), '1 linha na tabela.');
+    assert.deepEqual(linhas(pagina), [
+        ['0004469-51.2026.8.05.0103', '45678', 'Cliente', '01/12/2026']
+    ]);
+
+    pagina.clicar('#clearInputButton');
+
+    assert.equal(pagina.seletor('#toolInput').value, '');
+    assert.equal(pagina.seletor('#reuPadrao').value, 'Cliente');
+    assert.equal(pagina.seletor('#resultsSection').classList.contains('hidden'), false);
+    assert.equal(pagina.texto('#resultSummary'), '1 linha na tabela.');
+    assert.deepEqual(linhas(pagina), [
+        ['0004469-51.2026.8.05.0103', '45678', 'Cliente', '01/12/2026']
+    ]);
+    assert.equal(pagina.documento.activeElement, pagina.seletor('#toolInput'));
+
+    processar(pagina, [
+        'Processo\tPasta Cliente\tRéu\tData',
+        '00044695120268050104\t99999\tOutro\t02/12/2026'
+    ].join('\n'));
+    assert.equal(pagina.texto('#resultSummary'), '2 linhas na tabela.');
+    assert.deepEqual(linhas(pagina), [
+        ['0004469-51.2026.8.05.0103', '45678', 'Cliente', '01/12/2026'],
+        ['0004469-51.2026.8.05.0104', '99999', 'Cliente', '02/12/2026']
+    ]);
+
+    pagina.clicar('#clearButton');
+
+    assert.equal(pagina.seletor('#toolInput').value, '');
+    assert.equal(pagina.seletor('#reuPadrao').value, '');
+    assert.equal(pagina.seletor('#resultsSection').classList.contains('hidden'), true);
+    assert.equal(pagina.texto('#resultSummary'), '');
+    assert.deepEqual(linhas(pagina), []);
 });
 
 test('Contratações — duas tabelas no mesmo texto trocam colunas, delimitador e cliente', async (t) => {
