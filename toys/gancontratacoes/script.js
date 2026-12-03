@@ -290,7 +290,15 @@ function processarLinhaComCabecalho(linha, bloco, opcoes = {}) {
     const executor = valorNaColuna(campos, bloco.mapa.executor);
     if (bloco.mapa.executor >= 0 && !ehFernando(executor)) return { ignorada: true };
 
-    const pasta = normalizarPasta(valorNaColuna(campos, bloco.mapa.pasta)) || processo;
+    let pasta = normalizarPasta(valorNaColuna(campos, bloco.mapa.pasta)) || processo;
+    // Se o cabeçalho tem PASTA CLIENTE, ela é a fonte da pasta cliente, mesmo
+    // que o apelido genérico "Pasta" tenha casado outra coluna.
+    const indicePastaCliente = bloco.celulas.findIndex((rotulo) => rotulo.includes('PASTA') && rotulo.includes('CLIENTE'));
+    if (indicePastaCliente >= 0) {
+        const pastaCliente = normalizarPasta(valorNaColuna(campos, indicePastaCliente));
+        if (pastaCliente) pasta = pastaCliente;
+    }
+
     let reu = normalizarReu(valorNaColuna(campos, bloco.mapa.reu));
     const data = normalizarData(valorNaColuna(campos, bloco.mapa.data));
 
@@ -307,6 +315,16 @@ function processarLinhaComCabecalho(linha, bloco, opcoes = {}) {
         const temColunaAdv = bloco.extras.some((extra) => extra.chave === chaveAdv);
         if (temColunaAdv && !extras.has(chaveAdv)) extras.set(chaveAdv, reu);
         reu = '';
+    }
+
+    // Se o mapeamento de réu caiu em ADV ou ficou vazio, use a coluna
+    // CLIENTE(segmento) da mesma linha.
+    if (!reu) {
+        const indiceCliente = bloco.celulas.findIndex((rotulo) => rotulo.includes('CLIENTE') && !rotulo.includes('PASTA'));
+        if (indiceCliente >= 0) {
+            const cliente = normalizarReu(valorNaColuna(campos, indiceCliente));
+            if (cliente && !ehSemAdvogado(cliente)) reu = cliente;
+        }
     }
 
     const reuManual = normalizarReu(opcoes.reuPadrao || '');
@@ -327,7 +345,10 @@ function processarLinhaSemCabecalho(linha, opcoes = {}) {
     const partes = dividirLinhaAutomatica(linha);
     if (!partes || partes.campos.length < 3) return null;
     const campos = partes.campos;
-    const indiceProcesso = campos.findIndex((campo) => cnjDigits(campo).length === 20);
+    const indiceProcessoFormatado = campos.findIndex((campo) => /^\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}$/.test(campo.trim()));
+    const indiceProcesso = indiceProcessoFormatado >= 0
+        ? indiceProcessoFormatado
+        : campos.findIndex((campo) => cnjDigits(campo).length === 20);
     if (indiceProcesso < 0) return null;
     const indiceData = campos.findIndex((campo) => dataNormalizada(campo) !== null);
     if (indiceData < 0) return null;
@@ -343,7 +364,7 @@ function processarLinhaSemCabecalho(linha, opcoes = {}) {
         if (usados.has(indice)) continue;
         const valor = campos[indice].trim();
         if (!valor || !/\d/.test(valor)) continue;
-        if (cnjDigits(valor).length >= 15) continue;
+        if (/^\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}$/.test(valor)) continue;
         if (dataNormalizada(valor) !== null) continue;
         if (pareceStatus(valor)) continue;
         if (indicePasta < 0 || Math.abs(indice - indiceProcesso) < Math.abs(indicePasta - indiceProcesso)) {
@@ -355,7 +376,7 @@ function processarLinhaSemCabecalho(linha, opcoes = {}) {
     for (let indice = indiceExecutor - 1; indice >= 0; indice -= 1) {
         if (usados.has(indice) || indice === indicePasta) continue;
         const valor = campos[indice].trim();
-        if (!valor || pareceStatus(valor)) continue;
+        if (!valor || pareceStatus(valor) || ehSemAdvogado(valor)) continue;
         if (dataNormalizada(valor) !== null) continue;
         if (cnjDigits(valor).length === 20) continue;
         indiceReu = indice;

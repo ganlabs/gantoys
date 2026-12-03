@@ -572,7 +572,7 @@ Quando a tabela não tem a coluna de Pasta Cliente, o número do processo repete
 
 ## Tabela sem cabeçalho
 
-Também entra uma linha sem cabeçalho. O toy procura o CNJ no campo do processo, a data no campo de data e o nome `Fernando Henrique` no campo do executor. A pasta cliente é o campo numérico mais próximo do processo; sem esse campo, o processo repete na pasta. O réu é o campo anterior ao executor; se não houver, fica vazio.
+Também entra uma linha sem cabeçalho. O toy procura o CNJ no campo do processo, a data no campo de data e o nome `Fernando Henrique` no campo do executor. A pasta cliente é o campo numérico mais próximo do processo, mesmo com menos de 20 dígitos; sem esse campo, o processo repete na pasta. O réu é o primeiro campo anterior ao executor que não seja `SEM ADVOGADO`; se não houver, fica vazio.
 
 ```text
 02/12/2026	2600948960	5001377-55.2026.8.08.0051	AGUARDANDO TIPIFICACAO CONECTAJUR	4785 - GES.PROC.JUD.TERCEIR	AGUARDANDO TIPIFICACAO CONECTAJUR	BRADESCO	FERNANDO HENRIQUE

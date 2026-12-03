@@ -233,6 +233,24 @@ test('Contratações — linha sem cabeçalho usa o CNJ, a data e o executor', a
     ]);
 });
 
+test('Contratações — linha sem cabeçalho ignora SEM ADVOGADO e usa o cliente anterior', async (t) => {
+    const pagina = await abrir(t);
+
+    processar(pagina, [
+        '02/12/2026\t02.02.033.0005350745/26\t1071704-65.2026.8.11.0001\t \tSANTANDER\tSantander - Santander - Indenizatória\tSEM ADVOGADO\tFERNANDO HENRIQUE\tEMPRÉSTIMOS PJ\tProduto/serviço não solicitado'
+    ].join('\n'));
+
+    assert.deepEqual(cabecalhos(pagina), ['Núm. Processo', 'Pasta Cliente', 'Réu', 'Data da Contratação']);
+    assert.deepEqual(linhas(pagina), [
+        [
+            '1071704-65.2026.8.11.0001',
+            '02.02.033.0005350745/26',
+            'Santander - Santander - Indenizatória',
+            '02/12/2026'
+        ]
+    ]);
+});
+
 test('Contratações — tabela Santander filtra o executor e acrescenta as colunas adicionais na ordem da entrada', async (t) => {
     const pagina = await abrir(t);
 
