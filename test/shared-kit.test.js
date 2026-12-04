@@ -288,6 +288,35 @@ test('kit — réu FAB junto com RIO+ resolve FAB, e RIO+ sozinho resolve RIO+',
     ]);
 });
 
+test('kit — modo duo escolhe o réu pela carteira de origem', async (t) => {
+    const pagina = await abrirKit(t);
+
+    // FAB junto com RIO+ na parte ré vence a carteira de origem.
+    igual(pagina.janela.runTool('resolve-carteira-reu', 'RIO+\tF.AB. ZONA OESTE S.A. E RIO+ SANEAMENTO BL3 S.A.', {}).rows[0], [
+        'RIO+\tF.AB. ZONA OESTE S.A. E RIO+ SANEAMENTO BL3 S.A.',
+        'Saneamento - FAB',
+        'F.AB. ZONA OESTE S.A.',
+    ]);
+    // Sem FAB na parte ré, a carteira RIO+ define o grupo e o réu.
+    igual(pagina.janela.runTool('resolve-carteira-reu', 'RIO+\tAGUAS DO RIO 4 SPE S.A.', {}).rows[0], [
+        'RIO+\tAGUAS DO RIO 4 SPE S.A.',
+        'Saneamento - Rio+',
+        'RIO+ SANEAMENTO BL3 S.A.',
+    ]);
+    // Grupo com vários réus: a carteira escolhe o grupo, a parte ré a empresa.
+    igual(pagina.janela.runTool('resolve-carteira-reu', 'BRK\tBRK AMBIENTAL BLUMENAU S.A', {}).rows[0], [
+        'BRK\tBRK AMBIENTAL BLUMENAU S.A',
+        'Saneamento - BRK',
+        'BRK AMBIENTAL BLUMENAU S.A',
+    ]);
+    // Carteira desconhecida: a parte ré resolve sozinha, como antes.
+    igual(pagina.janela.runTool('resolve-carteira-reu', 'Outra Carteira\tEBAZAR.COM.BR LTDA.', {}).rows[0], [
+        'Outra Carteira\tEBAZAR.COM.BR LTDA.',
+        'Mercado Livre',
+        'EBAZAR.COM.BR LTDA.',
+    ]);
+});
+
 test('kit — tabela separada por espaços e linhas curtas preenchem com vazio', async (t) => {
     const pagina = await abrirKit(t);
 

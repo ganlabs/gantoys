@@ -92,7 +92,7 @@ function initTool(config) {
             // istanbul ignore next -- nenhum transformador devolve célula nula
             .map((row) => row.map((value) => String(value ?? '')).join('\t'))
             .join('\n');
-        results.appendChild(createTable(result.headers, result.rows));
+        results.appendChild(createTable(result.headers, result.rows, result.highlightCells));
     }
 }
 
@@ -174,7 +174,7 @@ function getSettings(container) {
     ]));
 }
 
-function createTable(headers, rows) {
+function createTable(headers, rows, highlightCells = []) {
     const table = document.createElement('table');
     table.className = 'results-table';
     const head = document.createElement('thead');
@@ -186,11 +186,13 @@ function createTable(headers, rows) {
     });
     head.appendChild(headerRow);
     const body = document.createElement('tbody');
-    rows.forEach((row) => {
+    const alertCells = new Set((highlightCells || []).map(([row, column]) => `${row}:${column}`));
+    rows.forEach((row, rowIndex) => {
         const tableRow = document.createElement('tr');
-        row.forEach((value) => {
+        row.forEach((value, columnIndex) => {
             const cell = document.createElement('td');
             cell.textContent = value ?? '';
+            if (alertCells.has(`${rowIndex}:${columnIndex}`)) cell.classList.add('cell-alert');
             tableRow.appendChild(cell);
         });
         body.appendChild(tableRow);
@@ -450,18 +452,45 @@ function normalizeNames(text) {
 
 function resolveCarteiraReu(text) {
     const refs = [
-        ['Saneamento - Águas do Rio 4', 'AGUAS DO RIO 4 SPE S.A.'], ['Saneamento - Águas do Rio 1', 'AGUAS DO RIO 1 SPE S.A.'], ['Saneamento - Rio+', 'RIO+ SANEAMENTO BL3 S.A.'], ['Mercado Livre - Mercado Livre - JC', 'REU A DEFINIR'], ['Mercado Livre - Mercado Livre - JEC', 'REU A DEFINIR'], ['Saneamento - Prolagos - Consumidor', 'PROLAGOS S.A. - CONCESSIONÁRIA DE SERVIÇOS PÚBLICOS DE ÁGUA E ESGOTO'], ['Saneamento - Prolagos - Cobranca', 'PROLAGOS S.A. - CONCESSIONÁRIA DE SERVIÇOS PÚBLICOS DE ÁGUA E ESGOTO'], ['Saneamento - FAB', 'F.AB. ZONA OESTE S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – REGIÃO METROPOLITANA DO RECIFE/GOIANA SPE S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL BLUMENAU S.A'], ['Saneamento - BRK', 'BRK AMBIENTAL – CAÇADOR S.A'], ['Saneamento - BRK', 'BRK AMBIENTAL – CACHOEIRO DE ITAPEMIRIM S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – GOIAS S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – LIMEIRA S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – MACAÉ S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – REGIÃO METROPOLITANA DE MACEIO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – MARANHÃO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – MAUÁ S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL PARTICIPAÇÕES'], ['Saneamento - BRK', 'BRK AMBIENTAL – PORTO FERREIRA S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – RIO CLARO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – SANTA GERTRUDES S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL SUMARÉ S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – ARAGUAIA SANEAMENTO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – URUGUAIANA S.A.'], ['Saneamento - BRK', 'SANEAQUA MAIRINQUE S.A.'], ['Saneamento - BRK', 'Companhia de Saneamento do Tocantins – SANEATINS'], ['Mercado Livre', 'EBAZAR.COM.BR LTDA.'], ['Mercado Livre', 'MERCADOLIVRE.COM ATIVIDADES DE INTERNET LTDA.'], ['Mercado Livre', 'MERCADO CRÉDITO SOCIEDADE DE CREDITO, FINANCIAMENTO E INVESTIMENTO S.A.'], ['Mercado Livre', 'MERCADO ENVIOS TRANSPORTE LTDA.'], ['Mercado Livre', 'MERCADO PAGO INSTITUICAO DE PAGAMENTO LTDA'], ['Mercado Livre', 'KANGU PARTICIPAÇÕES S.A.'], ['Mercado Livre', 'K21 INTERMEDIACAO LTDA.'], ['Mercado Livre', 'IBAZAR.COM ATIVIDADES DE INTERNET LTDA.'], ['Naturgy - Naturgy', 'CEG RIO S.A.'], ['Naturgy - Naturgy', 'COMPANHIA DISTRIBUIDORA DE GAS DO RIO DE JANEIRO - CEG'], ['Naturgy - Naturgy', 'GAS NATURAL SERVICOS S.A.'], ['Bradesco - Indenizatória', 'BANCO BRADESCO SA']
+        ['Saneamento - Águas do Rio 4', 'AGUAS DO RIO 4 SPE S.A.'], ['Saneamento - Águas do Rio 1', 'AGUAS DO RIO 1 SPE S.A.'], ['Saneamento - Rio+', 'RIO+ SANEAMENTO BL3 S.A.'], ['Mercado Livre - Mercado Livre - JC', 'REU A DEFINIR'], ['Mercado Livre - Mercado Livre - JEC', 'REU A DEFINIR'], ['Saneamento - Prolagos - Consumidor', 'PROLAGOS S.A. - CONCESSIONÁRIA DE SERVIÇOS PÚBLICOS DE ÁGUA E ESGOTO'], ['Saneamento - Prolagos - Cobranca', 'PROLAGOS S.A. - CONCESSIONÁRIA DE SERVIÇOS PÚBLICOS DE ÁGUA E ESGOTO'], ['Saneamento - FAB', 'F.AB. ZONA OESTE S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – REGIÃO METROPOLITANA DO RECIFE/GOIANA SPE S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL BLUMENAU S.A'], ['Saneamento - BRK', 'BRK AMBIENTAL – CAÇADOR S.A'], ['Saneamento - BRK', 'BRK AMBIENTAL – CACHOEIRO DE ITAPEMIRIM S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – GOIAS S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – LIMEIRA S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – MACAÉ S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – REGIÃO METROPOLITANA DE MACEIO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – MARANHÃO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – MAUÁ S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL PARTICIPAÇÕES'], ['Saneamento - BRK', 'BRK AMBIENTAL – PORTO FERREIRA S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – RIO CLARO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – SANTA GERTRUDES S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL SUMARÉ S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – ARAGUAIA SANEAMENTO S.A.'], ['Saneamento - BRK', 'BRK AMBIENTAL – URUGUAIANA S.A.'], ['Saneamento - BRK', 'SANEAQUA MAIRINQUE S.A.'], ['Saneamento - BRK', 'Companhia de Saneamento do Tocantins – SANEATINS'], ['Mercado Livre', 'EBAZAR.COM.BR LTDA.'], ['Mercado Livre', 'MERCADOLIVRE.COM ATIVIDADES DE INTERNET LTDA.'], ['Mercado Livre', 'MERCADO CRÉDITO SOCIEDADE DE CREDITO, FINANCIAMENTO E INVESTIMENTO S.A.'], ['Mercado Livre', 'MERCADO ENVIOS TRANSPORTE LTDA.'], ['Mercado Livre', 'MERCADO PAGO INSTITUICAO DE PAGAMENTO LTDA'], ['Mercado Livre', 'KANGU PARTICIPAÇÕES S.A.'], ['Mercado Livre', 'K21 INTERMEDIACAO LTDA.'], ['Mercado Livre', 'IBAZAR.COM ATIVIDADES DE INTERNET LTDA.'], ['Naturgy - Naturgy', 'CEG RIO S.A.'], ['Naturgy - Naturgy', 'COMPANHIA DISTRIBUIDORA DE GAS DO RIO DE JANEIRO - CEG'], ['Naturgy - Naturgy', 'GAS NATURAL SERVICOS S.A.'], ['Bradesco - Indenizatória', 'BANCO BRADESCO SA'],
+        ['Pan - Pan - Cartão BCSUL Adquirido', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Cartão Consignado', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Cartão Convencional', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Consignado', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Conta Digital (Banco Digital)', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Financiamento de Veículos', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Institucional', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Investimento (Banco Digital)', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Redes', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Revisional Varejo', 'BANCO PAN S.A.'],
+        ['Pan - Pan - Turbo Pan (Banco Digital)', 'BANCO PAN S.A.']
     ];
-    const aliases = { mlvc: 3, 'ml vc': 3, ml: 3, vc: 3, mljec: 4, 'ml jec': 4, jec: 4, cejusc: 4, 'mercado livre vc': 3, 'mercado livre jec': 4, distribuidora: 1, 'agua do rio distribuidora': 1, 'aguas do rio distribuidora': 1, fab: 7, prolagos: 5, 'prolagos consumidor': 5, 'prolagos cobranca': 6, brk: 8, 'brk recife': 8, 'brk goiana': 8, 'brk blumenau': 9, 'brk cacaor': 10, 'brk cachoeiro': 11, 'brk goias': 12, 'brk limeira': 13, 'brk macae': 14, 'brk maceio': 15, 'brk maranhao': 16, 'brk maua': 17, 'brk participacoes': 18, 'brk porto ferreira': 19, 'brk rio claro': 20, 'brk santa gertrudes': 21, 'brk sumare': 22, 'brk araguaia': 23, 'brk uruguaiana': 24, saneaqua: 25, saneatins: 26, 'mercado livre': 28, 'mercado pago': 31, 'mercado credito': 29, 'mercado envios': 30, ebazar: 27, ibazar: 34, kangu: 32, k21: 33, naturgy: 35, ceg: 35, 'ceg rio': 35, 'gas natural': 37, 'gas natural servicos': 37, 'companhia distribuidora de gas': 36, 'distribuidora de gas do rio': 36, 'ceg distribuidora': 36, bradesco: 38, 'banco bradesco': 38 };
+    const aliases = { mlvc: 3, 'ml vc': 3, ml: 3, vc: 3, mljec: 4, 'ml jec': 4, jec: 4, cejusc: 4, 'mercado livre vc': 3, 'mercado livre jec': 4, distribuidora: 1, 'agua do rio distribuidora': 1, 'aguas do rio distribuidora': 1, fab: 7, prolagos: 5, 'prolagos consumidor': 5, 'prolagos cobranca': 6, brk: 8, 'brk recife': 8, 'brk goiana': 8, 'brk blumenau': 9, 'brk cacaor': 10, 'brk cachoeiro': 11, 'brk goias': 12, 'brk limeira': 13, 'brk macae': 14, 'brk maceio': 15, 'brk maranhao': 16, 'brk maua': 17, 'brk participacoes': 18, 'brk porto ferreira': 19, 'brk rio claro': 20, 'brk santa gertrudes': 21, 'brk sumare': 22, 'brk araguaia': 23, 'brk uruguaiana': 24, saneaqua: 25, saneatins: 26, 'mercado livre': 28, 'mercado pago': 31, 'mercado credito': 29, 'mercado envios': 30, ebazar: 27, ibazar: 34, kangu: 32, k21: 33, naturgy: 35, ceg: 35, 'ceg rio': 35, 'gas natural': 37, 'gas natural servicos': 37, 'companhia distribuidora de gas': 36, 'distribuidora de gas do rio': 36, 'ceg distribuidora': 36, bradesco: 38, 'banco bradesco': 38, 'rio+': 2, 'rio +': 2, 'rio mais': 2,
+        'pan - pan - cartão bcsul adquirido': 39, bcsul: 39, 'bcsul adquirido': 39,
+        'pan - pan - cartão consignado': 40, 'cartao consignado': 40,
+        'pan - pan - cartão convencional': 41, 'cartao convencional': 41,
+        'pan - pan - consignado': 42, consignado: 42,
+        'pan - pan - conta digital (banco digital)': 43, 'conta digital': 43, 'conta digital banco digital': 43,
+        'pan - pan - financiamento de veículos': 44, 'financiamento de veiculos': 44, veiculos: 44,
+        'pan - pan - institucional': 45, institucional: 45,
+        'pan - pan - investimento (banco digital)': 46, investimento: 46, 'investimento banco digital': 46,
+        'pan - pan - redes': 47, redes: 47,
+        'pan - pan - revisional varejo': 48, 'revisional varejo': 48, revisional: 48,
+        'pan - pan - turbo pan (banco digital)': 49, 'turbo pan': 49, 'turbo pan banco digital': 49 };
     // istanbul ignore next -- norm() só é chamado com as strings das tabelas
-    const norm = (value) => String(value || '').normalize('NFKD').replace(/[^A-Za-z0-9+]/g, ' ').replace(/\s+/g, ' ').toUpperCase().trim();
+    const norm = (value) => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9+]/g, ' ').replace(/\s+/g, ' ').toUpperCase().trim();
     const normalizedAliases = Object.fromEntries(Object.entries(aliases).map(([key, value]) => [norm(key), value]));
     const tokens = (value) => new Set(norm(value).split(/\s+/).filter(Boolean));
+    const ehPan = (ref) => Boolean(ref && ref[0].startsWith('Pan - Pan - '));
+    const panRef = refs.find(ehPan);
     const find = (query) => {
         const normalized = norm(query);
         if (!normalized) return null;
         if (normalizedAliases[normalized] !== undefined) return refs[normalizedAliases[normalized]];
-        // "FAB e RIO+" juntos são FAB. RIO+ só vale quando vem sozinho.
+        // Réu só do Banco Pan (inclui o nome antigo Panamericano).
+        if (panRef && (normalized.split(/\s+/).includes('PAN') || normalized.includes('PANAMERICANO'))) return panRef;
+        // Réu sozinho: "FAB e RIO+" juntos são FAB; RIO+ só vale quando vem
+        // sozinho. No modo duo, a carteira de origem decide o grupo.
         const temFab = tokens(query).has('FAB') || normalized.includes('ZONA OESTE');
         if (temFab && /RIO\s*\+/.test(normalized)) {
             return refs.find((ref) => norm(ref[1]).includes('ZONA OESTE')) || null;
@@ -485,11 +514,52 @@ function resolveCarteiraReu(text) {
         });
         return best;
     };
-    const rows = inputLines(text).map((line) => {
-        const match = find(line);
-        return [line, match?.[0] || '', match?.[1] || ''];
+    // Carteira de origem só vale por nome exato ou apelido. A busca fuzzy pode
+    // confundir uma carteira genérica ("Saneamento") com qualquer cliente.
+    const aliasRef = (value) => {
+        const index = normalizedAliases[norm(value)];
+        return index === undefined ? null : refs[index];
+    };
+    // Duo: "carteira<TAB>parte ré". A carteira escolhe o grupo e, dentro dele,
+    // a parte ré escolhe a empresa. RIO+ na carteira não vira Águas do Rio só
+    // porque a parte ré cita outra empresa. Exceção: FAB junto com RIO+ na
+    // parte ré vence a carteira.
+    const pairMatch = (carteira, reu) => {
+        const reuNorm = norm(reu);
+        const fabComRio = (tokens(reu).has('FAB') || reuNorm.includes('ZONA OESTE'))
+            && /RIO\s*\+/.test(reuNorm);
+        if (fabComRio) return { ref: find(reu), destacarCarteira: false };
+        const daCarteira = aliasRef(carteira);
+        if (!daCarteira) return { ref: find(reu), destacarCarteira: false };
+        // Pan: a carteira escolhe o produto; o réu só confirma o banco. Se o
+        // réu não cita Pan, a célula Carteira fica destacada para conferência.
+        if (ehPan(daCarteira)) {
+            const reuNormalizado = norm(reu);
+            const reuPan = reuNormalizado.split(/\s+/).includes('PAN') || reuNormalizado.includes('PANAMERICANO');
+            return { ref: daCarteira, destacarCarteira: !reuPan };
+        }
+        const doReu = find(reu);
+        if (doReu && norm(doReu[0]) === norm(daCarteira[0])) return { ref: doReu, destacarCarteira: false };
+        const grupo = refs.filter((ref) => norm(ref[0]) === norm(daCarteira[0]));
+        const contido = grupo.find((ref) => norm(reu).includes(norm(ref[1])));
+        return { ref: contido || (grupo.length === 1 ? grupo[0] : null), destacarCarteira: false };
+    };
+    // A coluna Réu pode estar vazia no fim da linha; trim() apagaria a
+    // tabulação e esconderia o modo duo. Remove só os espaços das pontas.
+    const linhas = String(text ?? '').split(/\r?\n/)
+        .map((line) => line.replace(/^ +| +$/g, ''))
+        .filter((line) => line.split('\t').some((campo) => campo.trim() !== ''));
+    const highlightCells = [];
+    const rows = linhas.map((line, rowIndex) => {
+        const temPar = line.includes('\t');
+        const [carteira, reu] = temPar ? line.split('\t') : [];
+        const resultado = temPar
+            ? pairMatch(carteira, reu)
+            : { ref: find(line), destacarCarteira: false };
+        if (resultado.destacarCarteira) highlightCells.push([rowIndex, 1]);
+        return [line, resultado.ref?.[0] || '', resultado.ref?.[1] || ''];
     });
-    return { headers: ['Consulta', 'Carteira', 'Réu'], rows };
+    return { headers: ['Consulta', 'Carteira', 'Réu'], rows, highlightCells };
 }
 
 function transformByWildcard(text, pattern = '-*', mode = 'remove', replacement = '') {

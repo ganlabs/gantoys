@@ -51,6 +51,84 @@ test('REU — apelido exato da tabela fixa resolve a carteira e o réu', async (
     assert.equal(pagina.seletor('#errorMessage').classList.contains('hidden'), true);
 });
 
+const PAN_CARTEIRAS = [
+    'Pan - Pan - Cartão BCSUL Adquirido',
+    'Pan - Pan - Cartão Consignado',
+    'Pan - Pan - Cartão Convencional',
+    'Pan - Pan - Consignado',
+    'Pan - Pan - Conta Digital (Banco Digital)',
+    'Pan - Pan - Financiamento de Veículos',
+    'Pan - Pan - Institucional',
+    'Pan - Pan - Investimento (Banco Digital)',
+    'Pan - Pan - Redes',
+    'Pan - Pan - Revisional Varejo',
+    'Pan - Pan - Turbo Pan (Banco Digital)',
+];
+const PAN_REU = 'BANCO PAN S.A.';
+
+test('REU — carteiras Pan saem com o nome completo e o réu do banco', async (t) => {
+    const pagina = await abrir(t);
+
+    processar(pagina, PAN_CARTEIRAS.join('\n'));
+
+    assert.deepEqual(pagina.textos('.results-table td'), PAN_CARTEIRAS.flatMap((carteira) => [carteira, carteira, PAN_REU]));
+    assert.equal(pagina.todos('.results-table td.cell-alert').length, 0);
+});
+
+test('REU — carteira Pan sem indicação de Pan no réu destaca a célula da carteira', async (t) => {
+    const pagina = await abrir(t);
+
+    processar(pagina, [
+        'Pan - Pan - Consignado\tBANCO PAN S.A.',
+        'Pan - Pan - Consignado\t',
+        'Pan - Pan - Cartão Consignado\tOUTRO BANCO',
+        'Consignado\t',
+        'Cartão Consignado\tBANCO PANAMERICANO',
+    ].join('\n'));
+
+    const linhas = pagina.todos('.results-table tbody tr');
+    const celulas = (linha) => [...linha.querySelectorAll('td')];
+    assert.equal(linhas.length, 5);
+
+    assert.deepEqual(celulas(linhas[0]).map((celula) => celula.textContent), [
+        'Pan - Pan - Consignado\tBANCO PAN S.A.',
+        'Pan - Pan - Consignado',
+        PAN_REU,
+    ]);
+    assert.equal(celulas(linhas[0])[1].classList.contains('cell-alert'), false);
+
+    assert.deepEqual(celulas(linhas[1]).slice(1).map((celula) => celula.textContent), ['Pan - Pan - Consignado', PAN_REU]);
+    assert.equal(celulas(linhas[1])[1].classList.contains('cell-alert'), true);
+
+    assert.deepEqual(celulas(linhas[2]).slice(1).map((celula) => celula.textContent), ['Pan - Pan - Cartão Consignado', PAN_REU]);
+    assert.equal(celulas(linhas[2])[1].classList.contains('cell-alert'), true);
+
+    assert.deepEqual(celulas(linhas[3]).slice(1).map((celula) => celula.textContent), ['Pan - Pan - Consignado', PAN_REU]);
+    assert.equal(celulas(linhas[3])[1].classList.contains('cell-alert'), true);
+
+    assert.deepEqual(celulas(linhas[4]).slice(1).map((celula) => celula.textContent), ['Pan - Pan - Cartão Consignado', PAN_REU]);
+    assert.equal(celulas(linhas[4])[1].classList.contains('cell-alert'), false);
+});
+
+test('REU — apelidos dos produtos Pan resolvem a carteira completa', async (t) => {
+    const pagina = await abrir(t);
+
+    processar(pagina, ['consignado', 'cartao consignado', 'bcsul', 'conta digital', 'veiculos', 'institucional', 'investimento', 'redes', 'revisional', 'turbo pan'].join('\n'));
+
+    assert.deepEqual(pagina.textos('.results-table td'), [
+        'consignado', 'Pan - Pan - Consignado', PAN_REU,
+        'cartao consignado', 'Pan - Pan - Cartão Consignado', PAN_REU,
+        'bcsul', 'Pan - Pan - Cartão BCSUL Adquirido', PAN_REU,
+        'conta digital', 'Pan - Pan - Conta Digital (Banco Digital)', PAN_REU,
+        'veiculos', 'Pan - Pan - Financiamento de Veículos', PAN_REU,
+        'institucional', 'Pan - Pan - Institucional', PAN_REU,
+        'investimento', 'Pan - Pan - Investimento (Banco Digital)', PAN_REU,
+        'redes', 'Pan - Pan - Redes', PAN_REU,
+        'revisional', 'Pan - Pan - Revisional Varejo', PAN_REU,
+        'turbo pan', 'Pan - Pan - Turbo Pan (Banco Digital)', PAN_REU,
+    ]);
+});
+
 test('REU — nome do réu contido na consulta vale antes da pontuação por palavras', async (t) => {
     const pagina = await abrir(t);
 

@@ -25,6 +25,26 @@ Encontra o réu correspondente a uma carteira, cliente ou apelido informado. A e
 - A cópia gera uma linha por consulta com dois campos separados por tabulação, pronta para colar em planilha.
 - O toy não grava arquivos nem pastas e não guarda nada no navegador: além da tabela na tela, a única saída é o texto copiado para a área de transferência.
 
+## Carteiras Pan
+
+A tabela inclui as carteiras do Banco Pan. O réu correspondente é `BANCO PAN S.A.`:
+
+- `Pan - Pan - Cartão BCSUL Adquirido`
+- `Pan - Pan - Cartão Consignado`
+- `Pan - Pan - Cartão Convencional`
+- `Pan - Pan - Consignado`
+- `Pan - Pan - Conta Digital (Banco Digital)`
+- `Pan - Pan - Financiamento de Veículos`
+- `Pan - Pan - Institucional`
+- `Pan - Pan - Investimento (Banco Digital)`
+- `Pan - Pan - Redes`
+- `Pan - Pan - Revisional Varejo`
+- `Pan - Pan - Turbo Pan (Banco Digital)`
+
+Os apelidos `consignado`, `cartao consignado`, `bcsul`, `conta digital`, `veiculos`, `institucional`, `investimento`, `redes`, `revisional` e `turbo pan` também resolvem a carteira Pan.
+
+Quando a linha tem carteira e réu separados por tabulação, a carteira Pan escolhe o produto. Se o réu não contiver `PAN` nem `PANAMERICANO`, a célula `Carteira` fica destacada em laranja para conferência. Um réu vazio no fim da linha também gera o destaque.
+
 ## Avisos e limitações
 - A ferramenta não emite mensagens de erro próprias: entrada não reconhecida simplesmente devolve células vazias.
 - A correspondência é heurística, por apelido exato, nome do réu contido na consulta e semelhança de palavras. Consultas parecidas podem cair na carteira errada.
@@ -32,6 +52,7 @@ Encontra o réu correspondente a uma carteira, cliente ou apelido informado. A e
 - Acentos, pontuação e sinais são descartados na comparação, com exceção do `+`, que é preservado.
 - A comparação não diferencia maiúsculas de minúsculas.
 - Empates de pontuação são resolvidos pela ordem da tabela interna, não por proximidade do texto digitado.
+- O destaque laranja da carteira Pan é visual e não vai para a cópia TSV.
 
 ## Detalhes técnicos
 - Normalização das consultas: decomposição de acentos (NFKD), troca de todo caractere que não seja letra, dígito ou `+` por espaço, espaços repetidos colapsados, texto em maiúsculas e sem espaços nas pontas.
